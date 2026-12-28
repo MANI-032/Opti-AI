@@ -1,6 +1,9 @@
 [build]
-  command = "npm run build"
-  publish = ".next"
+  command = "node scripts/build-static.mjs"
+  publish = "out"
+
+[build.environment]
+  NETLIFY_NEXT_PLUGIN_SKIP = "true"
 
 # Serve MediaPipe WASM and model assets with long-lived immutable caching
 [[headers]]
