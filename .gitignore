@@ -19,6 +19,9 @@ coverage/
 !.env.example
 *.local
 
+# Local Netlify link state
+.netlify/
+
 # Logs & OS junk
 *.log
 npm-debug.log*
