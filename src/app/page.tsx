@@ -1,0 +1,569 @@
+"use client";
+
+import { useState, useSyncExternalStore } from "react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Compass,
+  Eye,
+  Lock,
+  Mic,
+  Smartphone,
+  Sparkles,
+  SunMedium,
+} from "lucide-react";
+import { AppHeader } from "@/components/AppHeader";
+import { DisclaimerBanner } from "@/components/DisclaimerBanner";
+import { AstigmatismDial } from "@/features/astigmatism/AstigmatismDial";
+import type { AstigmatismResult } from "@/features/astigmatism/astigmatismMath";
+import { CalibrationStudio } from "@/features/calibration/CalibrationStudio";
+import type { CalibrationData } from "@/features/calibration/types";
+import { ContrastTest } from "@/features/contrast/ContrastTest";
+import type { ContrastResult } from "@/features/contrast/contrastEngine";
+import { DuochromeTest } from "@/features/refraction/DuochromeTest";
+import { NearVisionTest } from "@/features/refraction/NearVisionTest";
+import { LongitudinalChart } from "@/features/report/LongitudinalChart";
+import { ScreeningReport } from "@/features/report/ScreeningReport";
+import type { StoredSession } from "@/features/report/types";
+import { TestSession } from "@/features/test-session/TestSession";
+import type { CompletedSessionData } from "@/features/test-session/types";
+import {
+  buildClinicalAssessment,
+  computeReliabilityBreakdown,
+} from "@/lib/clinical/assessment";
+import {
+  estimateEyeDiopter,
+  type DuochromeResult,
+  type NearVisionResult,
+} from "@/lib/clinical/diopterEstimator";
+import {
+  clearAllSessions,
+  deleteSession,
+  loadSessions,
+  saveSession,
+} from "@/lib/storage/history";
+
+type AppView =
+  | "landing"
+  | "calibration"
+  | "testing"
+  | "duochrome"
+  | "near"
+  | "contrast"
+  | "astigmatism"
+  | "report"
+  | "history";
+
+const emptySubscribe = () => () => {};
+
+function useIsClient(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+}
+
+export default function HomePage() {
+  const isClient = useIsClient();
+  const [view, setView] = useState<AppView>("landing");
+  const [calibration, setCalibration] = useState<CalibrationData | null>(null);
+  const [sessionState, setSessionState] = useState<StoredSession[] | null>(null);
+  const [activeReport, setActiveReport] = useState<StoredSession | null>(null);
+
+  const [pendingAcuity, setPendingAcuity] = useState<CompletedSessionData | null>(null);
+  const [pendingDuochrome, setPendingDuochrome] = useState<DuochromeResult | null>(null);
+  const [pendingNear, setPendingNear] = useState<NearVisionResult | null>(null);
+  const [pendingContrast, setPendingContrast] = useState<ContrastResult | null>(null);
+  const [showHowItWorks, setShowHowItWorks] = useState(false);
+
+  const history = sessionState ?? (isClient ? loadSessions() : []);
+
+  const finalizeAndShowReport = (params: {
+    acuityData: CompletedSessionData;
+    duochromeResult: DuochromeResult | null;
+    nearVisionResult: NearVisionResult | null;
+    contrastResult: ContrastResult | null;
+    astigmatismResult: AstigmatismResult | null;
+  }) => {
+    if (!calibration) return;
+    const {
+      acuityData,
+      duochromeResult,
+      nearVisionResult,
+      contrastResult,
+      astigmatismResult,
+    } = params;
+
+    const reliability = computeReliabilityBreakdown(
+      acuityData.leftEye,
+      acuityData.rightEye,
+      calibration.telemetryMode,
+      calibration.focal.referenceLocked
+    );
+    const assessment = buildClinicalAssessment(
+      acuityData.leftEye,
+      acuityData.rightEye
+    );
+
+    const diopterLeft = estimateEyeDiopter({
+      distanceLogMar: acuityData.leftEye.estimate.mean,
+      posteriorSd: acuityData.leftEye.estimate.sd,
+      duochrome: duochromeResult?.leftEye,
+      nearLogMar: nearVisionResult?.nearLogMar,
+      ageBracket: calibration.ageBracket,
+      blurSymptom: calibration.blurSymptom,
+      astigmatism: astigmatismResult,
+      manualFallback: calibration.telemetryMode === "manual-fallback",
+      hitResolutionCeiling: acuityData.leftEye.hitResolutionCeiling,
+    });
+
+    const diopterRight = estimateEyeDiopter({
+      distanceLogMar: acuityData.rightEye.estimate.mean,
+      posteriorSd: acuityData.rightEye.estimate.sd,
+      duochrome: duochromeResult?.rightEye,
+      nearLogMar: nearVisionResult?.nearLogMar,
+      ageBracket: calibration.ageBracket,
+      blurSymptom: calibration.blurSymptom,
+      astigmatism: astigmatismResult,
+      manualFallback: calibration.telemetryMode === "manual-fallback",
+      hitResolutionCeiling: acuityData.rightEye.hitResolutionCeiling,
+    });
+
+    const newSession: StoredSession = {
+      id: `optiai-${Date.now()}`,
+      createdAt: acuityData.completedAt,
+      telemetryMode: calibration.telemetryMode,
+      targetDistanceCm: calibration.targetDistanceCm,
+      pixelsPerMm: calibration.screen.pixelsPerMm,
+      calibratedDpr: calibration.screen.calibratedDpr,
+      referenceFocalLocked: calibration.focal.referenceLocked,
+      leftEye: acuityData.leftEye,
+      rightEye: acuityData.rightEye,
+      contrastResult,
+      astigmatismResult,
+      duochromeResult,
+      nearVisionResult,
+      ageBracket: calibration.ageBracket,
+      blurSymptom: calibration.blurSymptom,
+      diopterLeft,
+      diopterRight,
+      reliability,
+      assessment,
+    };
+
+    const updated = saveSession(newSession);
+    setSessionState(updated);
+    setActiveReport(newSession);
+    setPendingAcuity(null);
+    setPendingDuochrome(null);
+    setPendingNear(null);
+    setPendingContrast(null);
+    setView("report");
+  };
+
+  const advanceAfter = (
+    current: "testing" | "duochrome" | "near" | "contrast" | "astigmatism",
+    overrides: {
+      acuity?: CompletedSessionData;
+      duochrome?: DuochromeResult | null;
+      near?: NearVisionResult | null;
+      contrast?: ContrastResult | null;
+      astigmatism?: AstigmatismResult | null;
+    }
+  ) => {
+    if (!calibration) return;
+    const acuityData = overrides.acuity ?? pendingAcuity;
+    if (!acuityData) return;
+
+    const duo = overrides.duochrome !== undefined ? overrides.duochrome : pendingDuochrome;
+    const near = overrides.near !== undefined ? overrides.near : pendingNear;
+    const contrast = overrides.contrast !== undefined ? overrides.contrast : pendingContrast;
+    const astig = overrides.astigmatism ?? null;
+
+    const order: Array<"duochrome" | "near" | "contrast" | "astigmatism"> = [];
+    if (calibration.includeRefractionChecks) {
+      order.push("duochrome", "near");
+    }
+    if (calibration.includeContrastTest) {
+      order.push("contrast");
+    }
+    if (calibration.includeAstigmatismTest) {
+      order.push("astigmatism");
+    }
+
+    const nextIdx =
+      current === "testing" ? 0 : order.indexOf(current) + 1;
+    const nextStage = order[nextIdx];
+
+    if (nextStage) {
+      setView(nextStage);
+    } else {
+      finalizeAndShowReport({
+        acuityData,
+        duochromeResult: duo,
+        nearVisionResult: near,
+        contrastResult: contrast,
+        astigmatismResult: astig,
+      });
+    }
+  };
+
+  const handleCalibrationComplete = (cal: CalibrationData) => {
+    setCalibration(cal);
+    setPendingAcuity(null);
+    setPendingDuochrome(null);
+    setPendingNear(null);
+    setPendingContrast(null);
+    setView("testing");
+  };
+
+  const handleDeleteSession = (id: string) => {
+    const updated = deleteSession(id);
+    setSessionState(updated);
+    if (activeReport?.id === id) {
+      if (updated[0]) {
+        setActiveReport(updated[0]);
+      } else {
+        setActiveReport(null);
+        setView("landing");
+      }
+    }
+  };
+
+  const handleClearHistory = () => {
+    clearAllSessions();
+    setSessionState([]);
+    if (view === "history") setView("landing");
+  };
+
+  const handleOpenHistory = () => {
+    const latest = history[0];
+    if (latest) {
+      setActiveReport(latest);
+      setView("report");
+    } else {
+      setView("history");
+    }
+  };
+
+  const isFullscreenFlow =
+    view === "testing" ||
+    view === "duochrome" ||
+    view === "near" ||
+    view === "contrast" ||
+    view === "astigmatism";
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      {!isFullscreenFlow && (
+        <AppHeader
+          historyCount={history.length}
+          onGoHome={() => setView("landing")}
+          onOpenHistory={handleOpenHistory}
+        />
+      )}
+
+      {view === "landing" && (
+        <main className="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
+          <div className="mx-auto max-w-2xl text-center">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
+              <Lock className="h-3 w-3" />
+              <span>Private · Runs 100% on your device</span>
+            </div>
+
+            <h1 className="mt-6 text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">
+              Check your eyesight power with{" "}
+              <span className="text-teal-700">lab-grade precision.</span>
+            </h1>
+
+            <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-slate-600">
+              Estimate your eye power (−D / +D), astigmatism axis, and low-light
+              contrast in ~3 minutes — calibrated strictly to your real screen and
+              distance.
+            </p>
+
+            <div className="mt-8 flex min-h-[52px] flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setView("calibration")}
+                className="inline-flex items-center gap-2 rounded-2xl bg-teal-700 px-7 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+              >
+                <span>Start Free Vision Check</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+
+              {history.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleOpenHistory}
+                  className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50"
+                >
+                  <span>View Latest Results</span>
+                </button>
+              )}
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-slate-500">
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                Just bring any bank or ID card
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                No account or uploads
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                Estimated −D / +D in 0.25 D steps
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-14 grid gap-4 sm:grid-cols-3">
+            <StepCard
+              num="1"
+              title="Match Screen Size"
+              desc="Hold a bank or ID card to the outline so every letter stays razor-sharp and physically exact."
+            />
+            <StepCard
+              num="2"
+              title="Distance & Quick Profile"
+              desc="Our green camera ring confirms posture and suggests your screen's sharpest distance."
+            />
+            <StepCard
+              num="3"
+              title="Get Power Estimate"
+              desc="Prescription-style OD/OS screening card with estimated −D/+D power, axis, and clinical deep dive."
+            />
+          </div>
+
+          <div className="mt-8 grid gap-3 sm:grid-cols-4">
+            <MiniPill
+              icon={<Mic className="h-4 w-4 text-teal-700" />}
+              label="Voice Answers"
+              desc="Speak directions hands-free"
+            />
+            <MiniPill
+              icon={<Smartphone className="h-4 w-4 text-teal-700" />}
+              label="Phone Remote"
+              desc="Stand back 2–3 meters via QR"
+            />
+            <MiniPill
+              icon={<SunMedium className="h-4 w-4 text-teal-700" />}
+              label="Contrast Check"
+              desc="Night & glare sensitivity"
+            />
+            <MiniPill
+              icon={<Compass className="h-4 w-4 text-teal-700" />}
+              label="Astigmatism Dial"
+              desc="Spot uneven line sharpness"
+            />
+          </div>
+
+          <div className="mt-8 rounded-2xl border border-slate-200 bg-white">
+            <button
+              type="button"
+              onClick={() => setShowHowItWorks((v) => !v)}
+              className="flex w-full items-center justify-between px-5 py-3.5 text-xs font-semibold text-slate-700 hover:text-slate-900"
+            >
+              <span>How OptiAI calculates your estimate (Clinical Science)</span>
+              {showHowItWorks ? (
+                <ChevronUp className="h-4 w-4" />
+              ) : (
+                <ChevronDown className="h-4 w-4" />
+              )}
+            </button>
+            {showHowItWorks && (
+              <div className="grid gap-4 border-t border-slate-100 px-5 py-4 text-xs leading-relaxed text-slate-600 sm:grid-cols-3">
+                <div>
+                  <strong className="font-semibold text-slate-800">Nyquist-Safe Optics</strong>
+                  <p className="mt-1">
+                    5-arcminute Tumbling E optotypes enforce ≥1.5 physical device pixels
+                    per stroke with HiDPI canvas snapping at small sizes so bars never blur
+                    into dots.
+                  </p>
+                </div>
+                <div>
+                  <strong className="font-semibold text-slate-800">Bayesian QUEST + Defocus Model</strong>
+                  <p className="mt-1">
+                    Adaptive 4-AFC LogMAR thresholds map via published Blendowske (2015) /
+                    Smith (1991) curves into 0.25 D steps, refined by Red–Green Duochrome
+                    and 40 cm Near Vision checks.
+                  </p>
+                </div>
+                <div>
+                  <strong className="font-semibold text-slate-800">Local Computer Vision</strong>
+                  <p className="mt-1">
+                    Self-hosted MediaPipe iris tracking runs in WebAssembly/WebGL for live
+                    distance, lighting, and anti-squint guardrails with zero video uploads.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {history.length > 0 && (
+            <div className="mt-8">
+              <LongitudinalChart sessions={history} />
+            </div>
+          )}
+
+          <div className="mt-8">
+            <DisclaimerBanner />
+          </div>
+        </main>
+      )}
+
+      {view === "calibration" && (
+        <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+          <CalibrationStudio
+            onBackHome={() => setView("landing")}
+            onComplete={handleCalibrationComplete}
+          />
+        </main>
+      )}
+
+      {view === "testing" && calibration && (
+        <TestSession
+          calibration={calibration}
+          onComplete={(data) => {
+            setPendingAcuity(data);
+            advanceAfter("testing", { acuity: data });
+          }}
+          onAbort={() => setView("calibration")}
+        />
+      )}
+
+      {view === "duochrome" && pendingAcuity && (
+        <DuochromeTest
+          onComplete={(res) => {
+            setPendingDuochrome(res);
+            advanceAfter("duochrome", { duochrome: res });
+          }}
+          onSkipStage={() => {
+            setPendingDuochrome(null);
+            advanceAfter("duochrome", { duochrome: null });
+          }}
+        />
+      )}
+
+      {view === "near" && calibration && pendingAcuity && (
+        <NearVisionTest
+          calibration={calibration}
+          onComplete={(res) => {
+            setPendingNear(res);
+            advanceAfter("near", { near: res });
+          }}
+          onSkipStage={() => {
+            setPendingNear(null);
+            advanceAfter("near", { near: null });
+          }}
+        />
+      )}
+
+      {view === "contrast" && calibration && pendingAcuity && (
+        <ContrastTest
+          calibration={calibration}
+          worseEyeLogMar={Math.max(
+            pendingAcuity.leftEye.estimate.mean,
+            pendingAcuity.rightEye.estimate.mean
+          )}
+          onComplete={(res) => {
+            setPendingContrast(res);
+            advanceAfter("contrast", { contrast: res });
+          }}
+          onSkipStage={() => {
+            setPendingContrast(null);
+            advanceAfter("contrast", { contrast: null });
+          }}
+        />
+      )}
+
+      {view === "astigmatism" && pendingAcuity && (
+        <AstigmatismDial
+          onComplete={(res) => advanceAfter("astigmatism", { astigmatism: res })}
+          onSkipStage={() => advanceAfter("astigmatism", { astigmatism: null })}
+        />
+      )}
+
+      {view === "report" && activeReport && (
+        <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+          <ScreeningReport
+            session={activeReport}
+            history={history}
+            onSelectSession={(s) => setActiveReport(s)}
+            onDeleteSession={handleDeleteSession}
+            onClearHistory={handleClearHistory}
+            onStartNewTest={() => setView("calibration")}
+          />
+        </main>
+      )}
+
+      {view === "history" && (
+        <main className="mx-auto max-w-3xl px-4 py-16 text-center sm:px-6">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+            <Eye className="h-7 w-7" />
+          </div>
+          <h2 className="mt-4 text-xl font-semibold text-slate-900">
+            No saved checks yet
+          </h2>
+          <p className="mt-1.5 text-sm text-slate-600">
+            Complete your first guided check to see your estimated eyesight power and
+            track changes over time.
+          </p>
+          <button
+            type="button"
+            onClick={() => setView("calibration")}
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-teal-800"
+          >
+            <Sparkles className="h-4 w-4" />
+            Start First Check
+          </button>
+        </main>
+      )}
+    </div>
+  );
+}
+
+function StepCard({
+  num,
+  title,
+  desc,
+}: {
+  num: string;
+  title: string;
+  desc: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+      <div className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-white">
+        {num}
+      </div>
+      <h2 className="mt-3 text-sm font-semibold text-slate-900">{title}</h2>
+      <p className="mt-1 text-xs leading-relaxed text-slate-600">{desc}</p>
+    </div>
+  );
+}
+
+function MiniPill({
+  icon,
+  label,
+  desc,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  desc: string;
+}) {
+  return (
+    <div className="flex items-start gap-2.5 rounded-xl border border-slate-200/80 bg-white px-3.5 py-3">
+      <span className="mt-0.5 shrink-0">{icon}</span>
+      <div>
+        <div className="text-xs font-semibold text-slate-900">{label}</div>
+        <div className="text-[11px] text-slate-500">{desc}</div>
+      </div>
+    </div>
+  );
+}

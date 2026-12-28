@@ -1,0 +1,240 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowRight, BookOpen, X } from "lucide-react";
+import { TumblingE } from "@/components/TumblingE";
+import type { NearVisionResult } from "@/lib/clinical/diopterEstimator";
+import {
+  effectiveCssPixelsPerMm,
+  getMinRenderableLogMar,
+  heightMmToCssPx,
+  logMarToHeightMm,
+  logMarToSnellen,
+} from "@/lib/optics";
+import {
+  KEY_TO_ORIENTATION,
+  randomOrientation,
+  type Orientation,
+} from "@/lib/psychophysics/quest";
+import type { CalibrationData } from "@/features/calibration/types";
+import { OrientationPad } from "@/features/test-session/OrientationPad";
+
+interface NearVisionTestProps {
+  calibration: CalibrationData;
+  onComplete: (result: NearVisionResult) => void;
+  onSkipStage: () => void;
+}
+
+const NEAR_DISTANCE_CM = 40;
+const NEAR_TRIALS = 6;
+const MAX_NEAR_LOGMAR = 0.9;
+
+export function NearVisionTest({
+  calibration,
+  onComplete,
+  onSkipStage,
+}: NearVisionTestProps) {
+  const [started, setStarted] = useState(false);
+  const [trialIndex, setTrialIndex] = useState(0);
+  const [currentLogMar, setCurrentLogMar] = useState(0.35);
+  const [orientation, setOrientation] = useState<Orientation>("right");
+  const [dimmed, setDimmed] = useState(false);
+
+  const historyRef = useRef<Array<{ logMar: number; correct: boolean }>>([]);
+  const transitionRef = useRef<number | null>(null);
+
+  const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
+  const minNearLogMar = Math.max(
+    0.0,
+    getMinRenderableLogMar(
+      NEAR_DISTANCE_CM * 10,
+      calibration.screen.physicalPixelsPerMm,
+      1.5,
+      dpr
+    )
+  );
+  const cssPpm = effectiveCssPixelsPerMm(
+    calibration.screen.physicalPixelsPerMm,
+    dpr
+  );
+
+  const clampedLogMar = Math.max(minNearLogMar, Math.min(MAX_NEAR_LOGMAR, currentLogMar));
+  const sizeCssPx = Math.max(
+    6,
+    heightMmToCssPx(logMarToHeightMm(clampedLogMar, NEAR_DISTANCE_CM * 10), cssPpm)
+  );
+
+  const finalize = useCallback(() => {
+    const trials = historyRef.current;
+    // Estimate near threshold conservatively from lowest passed level vs missed floor
+    const passed = trials.filter((t) => t.correct).map((t) => t.logMar);
+    const missed = trials.filter((t) => !t.correct).map((t) => t.logMar);
+
+    let estLogMar = minNearLogMar;
+    if (passed.length === 0) {
+      estLogMar = MAX_NEAR_LOGMAR;
+    } else if (missed.length === 0) {
+      estLogMar = Math.min(...passed);
+    } else {
+      const bestPassed = Math.min(...passed);
+      const worstMissed = Math.max(...missed);
+      estLogMar = Math.max(
+        minNearLogMar,
+        Math.min(MAX_NEAR_LOGMAR, (bestPassed + worstMissed) / 2)
+      );
+    }
+
+    const snellen = logMarToSnellen(estLogMar);
+    onComplete({
+      nearLogMar: Number(estLogMar.toFixed(2)),
+      snellenMetric: snellen.metric,
+      snellenImperial: snellen.imperial,
+      trialsCompleted: trials.length,
+      distanceCm: NEAR_DISTANCE_CM,
+      completedAt: new Date().toISOString(),
+    });
+  }, [minNearLogMar, onComplete]);
+
+  const submitTrial = useCallback(
+    (resp: Orientation | null, skipped = false) => {
+      if (!started || dimmed) return;
+      const correct = !skipped && resp === orientation;
+      historyRef.current.push({ logMar: clampedLogMar, correct });
+
+      const nextCount = historyRef.current.length;
+      if (nextCount >= NEAR_TRIALS) {
+        finalize();
+        return;
+      }
+
+      const step = nextCount <= 2 ? 0.16 : 0.1;
+      const nextLogMar = Math.max(
+        minNearLogMar,
+        Math.min(MAX_NEAR_LOGMAR, correct ? clampedLogMar - step : clampedLogMar + step)
+      );
+
+      setDimmed(true);
+      const nextOrient = randomOrientation();
+      transitionRef.current = window.setTimeout(() => {
+        setTrialIndex(nextCount);
+        setCurrentLogMar(nextLogMar);
+        setOrientation(nextOrient);
+        setDimmed(false);
+      }, 120);
+    },
+    [started, dimmed, orientation, clampedLogMar, finalize, minNearLogMar]
+  );
+
+  useEffect(() => {
+    if (!started) return;
+    const onKey = (e: KeyboardEvent) => {
+      const dir = KEY_TO_ORIENTATION[e.key];
+      if (dir) {
+        e.preventDefault();
+        submitTrial(dir, false);
+      } else if (e.key === " " || e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        submitTrial(null, true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [started, submitTrial]);
+
+  useEffect(() => {
+    return () => {
+      if (transitionRef.current) window.clearTimeout(transitionRef.current);
+    };
+  }, []);
+
+  const handleStart = () => {
+    historyRef.current = [];
+    setTrialIndex(0);
+    setCurrentLogMar(Math.max(minNearLogMar, 0.35));
+    setOrientation(randomOrientation());
+    setDimmed(false);
+    setStarted(true);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-white text-slate-900">
+      <div className="relative flex items-center justify-between border-b border-slate-100 px-4 py-2.5 sm:px-6">
+        <div
+          className="absolute bottom-0 left-0 h-0.5 bg-teal-600 transition-all duration-200"
+          style={{ width: started ? `${Math.round((trialIndex / NEAR_TRIALS) * 100)}%` : "0%" }}
+        />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white">
+          <BookOpen className="h-3.5 w-3.5 text-teal-300" />
+          Near Reading Check (40 cm)
+        </span>
+        <button
+          type="button"
+          onClick={onSkipStage}
+          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+        >
+          <X className="h-3.5 w-3.5" />
+          Skip
+        </button>
+      </div>
+
+      <main className="flex flex-1 flex-col items-center justify-center bg-white px-4 py-6">
+        {!started ? (
+          <div className="mx-auto max-w-md text-center">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-teal-50 text-teal-700 ring-1 ring-teal-200">
+              <BookOpen className="h-8 w-8" />
+            </div>
+            <p className="mt-5 text-xs font-semibold uppercase tracking-widest text-teal-700">
+              Detects Plus (+) &amp; Reading Power · ~25 seconds
+            </p>
+            <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
+              Quick Near Vision Check
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-slate-600">
+              Keep <strong>both eyes open</strong> and hold your head comfortably at{" "}
+              <strong className="text-slate-900">40 cm (~16 inches / forearm length)</strong>{" "}
+              from the screen — just like reading a book or phone.
+            </p>
+            <div className="mt-7 flex flex-col items-center gap-3">
+              <button
+                type="button"
+                onClick={handleStart}
+                className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-teal-800"
+              >
+                <span>Start Near Check (6 quick shapes)</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={onSkipStage}
+                className="text-xs font-medium text-slate-500 hover:text-slate-800"
+              >
+                Skip to next step
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex w-full max-w-2xl flex-1 flex-col items-center justify-between py-2">
+            <p className="text-xs font-medium text-slate-500">
+              Shape {trialIndex + 1} of {NEAR_TRIALS} · Stay ~40 cm away
+            </p>
+
+            {/* Always mounted with strict positive pixel size + smooth fade */}
+            <div className="flex min-h-[220px] flex-1 items-center justify-center bg-white">
+              <TumblingE
+                sizeCssPx={sizeCssPx}
+                orientation={orientation}
+                dimmed={dimmed}
+              />
+            </div>
+
+            <OrientationPad
+              disabled={dimmed}
+              onRespond={(dir) => submitTrial(dir, false)}
+              onSkip={() => submitTrial(null, true)}
+            />
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

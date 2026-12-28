@@ -1,0 +1,223 @@
+"use client";
+
+import { useState } from "react";
+import { Check } from "lucide-react";
+import {
+  loadFocalCalibration,
+  loadPreferences,
+  loadScreenCalibration,
+  saveCalibrationBundle,
+  saveFocalCalibration,
+} from "@/lib/storage/history";
+import { generateRemoteSessionId } from "@/features/remote/sessionBus";
+import { RemotePairingModal } from "@/features/remote/RemotePairingModal";
+import { useRemoteController } from "@/features/remote/useRemoteController";
+import { CardCalibrator } from "./CardCalibrator";
+import { TelemetryCalibrator } from "./TelemetryCalibrator";
+import { useVisionTelemetry } from "./useVisionTelemetry";
+import type { AgeBracket, BlurSymptom } from "@/lib/clinical/diopterEstimator";
+import {
+  DEFAULT_TARGET_DISTANCE_CM,
+  REFERENCE_LOCK_DISTANCE_CM,
+  type CalibrationData,
+  type FocalCalibration,
+  type ScreenCalibration,
+  type TelemetryMode,
+} from "./types";
+
+interface CalibrationStudioProps {
+  onBackHome: () => void;
+  onComplete: (calibration: CalibrationData) => void;
+}
+
+export function CalibrationStudio({
+  onBackHome,
+  onComplete,
+}: CalibrationStudioProps) {
+  const [step, setStep] = useState<1 | 2>(1);
+  const [screenCal, setScreenCal] = useState<ScreenCalibration | null>(() =>
+    loadScreenCalibration()
+  );
+  const [focalCal, setFocalCal] = useState<FocalCalibration | null>(() =>
+    loadFocalCalibration()
+  );
+  const [telemetryMode, setTelemetryMode] = useState<TelemetryMode>("webcam");
+  const [targetDistanceCm, setTargetDistanceCm] = useState<number>(
+    () => loadPreferences()?.targetDistanceCm ?? DEFAULT_TARGET_DISTANCE_CM
+  );
+  const [manualDistanceCm, setManualDistanceCm] = useState<number>(
+    () => loadPreferences()?.manualDistanceCm ?? DEFAULT_TARGET_DISTANCE_CM
+  );
+  const [includeContrast, setIncludeContrast] = useState(true);
+  const [includeAstigmatism, setIncludeAstigmatism] = useState(true);
+  const [includeRefraction, setIncludeRefraction] = useState(true);
+  const [ageBracket, setAgeBracket] = useState<AgeBracket>("under-40");
+  const [blurSymptom, setBlurSymptom] = useState<BlurSymptom>("far");
+  const [remoteSessionId, setRemoteSessionId] = useState<string | null>(null);
+  const [showRemoteModal, setShowRemoteModal] = useState(false);
+
+  const webcamEnabled = step === 2 && telemetryMode === "webcam";
+  const { videoRef, telemetry, lockReferenceDistance, retryCamera } =
+    useVisionTelemetry({
+      enabled: webcamEnabled,
+      calibratedFocal: focalCal,
+      monitoredEye: "both",
+    });
+
+  const remote = useRemoteController({
+    sessionId: remoteSessionId,
+  });
+
+  const handleOpenRemoteModal = () => {
+    if (!remoteSessionId) {
+      setRemoteSessionId(generateRemoteSessionId());
+    }
+    setShowRemoteModal(true);
+  };
+
+  const handleScreenConfirm = (screen: ScreenCalibration) => {
+    setScreenCal(screen);
+    setStep(2);
+  };
+
+  const handleLockReference = (): boolean => {
+    const locked = lockReferenceDistance(REFERENCE_LOCK_DISTANCE_CM);
+    if (!locked) return false;
+    setFocalCal(locked);
+    saveFocalCalibration(locked);
+    return true;
+  };
+
+  const handleStartTest = () => {
+    if (!screenCal) return;
+    const resolvedDistance =
+      telemetryMode === "manual-fallback"
+        ? Math.max(40, Math.min(300, manualDistanceCm || DEFAULT_TARGET_DISTANCE_CM))
+        : targetDistanceCm;
+
+    const focal: FocalCalibration = focalCal ?? {
+      focalLengthPx: telemetry.focalLengthPx ?? 538,
+      referenceVideoWidth: telemetry.videoWidth || 640,
+      referenceLocked: false,
+      lockedAt: null,
+    };
+
+    const bundle: CalibrationData = {
+      screen: screenCal,
+      telemetryMode,
+      targetDistanceCm: resolvedDistance,
+      manualDistanceCm: resolvedDistance,
+      focal,
+      ambientLightSnapshot:
+        telemetryMode === "webcam" ? telemetry.ambientLightScore : null,
+      includeContrastTest: includeContrast,
+      includeAstigmatismTest: includeAstigmatism,
+      includeRefractionChecks: includeRefraction,
+      ageBracket,
+      blurSymptom,
+      remoteSessionId,
+      completedAt: new Date().toISOString(),
+    };
+
+    saveCalibrationBundle(bundle);
+    onComplete(bundle);
+  };
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-5">
+      {/* Clean 3-step visual progress bar */}
+      <div className="flex items-center justify-center gap-2 sm:gap-3">
+        <StepPill index={1} label="Screen Size" active={step === 1} done={step > 1} />
+        <div className={`h-px w-8 sm:w-14 ${step > 1 ? "bg-teal-600" : "bg-slate-200"}`} />
+        <StepPill index={2} label="Camera & Distance" active={step === 2} done={false} />
+        <div className="h-px w-8 bg-slate-200 sm:w-14" />
+        <StepPill index={3} label="Vision Check" active={false} done={false} />
+      </div>
+
+      <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
+        {step === 1 ? (
+          <CardCalibrator
+            initialCalibration={screenCal}
+            targetDistanceCm={targetDistanceCm}
+            onBackHome={onBackHome}
+            onConfirm={handleScreenConfirm}
+          />
+        ) : screenCal ? (
+          <TelemetryCalibrator
+            screenCalibration={screenCal}
+            telemetryMode={telemetryMode}
+            onChangeMode={setTelemetryMode}
+            targetDistanceCm={targetDistanceCm}
+            onChangeTargetDistance={setTargetDistanceCm}
+            manualDistanceCm={manualDistanceCm}
+            onChangeManualDistance={setManualDistanceCm}
+            includeContrast={includeContrast}
+            onToggleContrast={setIncludeContrast}
+            includeAstigmatism={includeAstigmatism}
+            onToggleAstigmatism={setIncludeAstigmatism}
+            includeRefraction={includeRefraction}
+            onToggleRefraction={setIncludeRefraction}
+            ageBracket={ageBracket}
+            onChangeAgeBracket={setAgeBracket}
+            blurSymptom={blurSymptom}
+            onChangeBlurSymptom={setBlurSymptom}
+            phoneConnected={remote.phoneConnected}
+            onOpenRemoteModal={handleOpenRemoteModal}
+            videoRef={videoRef}
+            telemetry={telemetry}
+            focalCalibration={focalCal}
+            onLockReference={handleLockReference}
+            onRetryCamera={retryCamera}
+            onBack={() => setStep(1)}
+            onStartTest={handleStartTest}
+          />
+        ) : null}
+      </div>
+
+      {showRemoteModal && remoteSessionId && (
+        <RemotePairingModal
+          sessionId={remoteSessionId}
+          phoneConnected={remote.phoneConnected}
+          onClose={() => setShowRemoteModal(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function StepPill({
+  index,
+  label,
+  active,
+  done,
+}: {
+  index: number;
+  label: string;
+  active: boolean;
+  done: boolean;
+}) {
+  return (
+    <div
+      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+        done
+          ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+          : active
+            ? "border-teal-300 bg-teal-50 text-teal-900"
+            : "border-slate-200 bg-white text-slate-400"
+      }`}
+    >
+      <span
+        className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${
+          done
+            ? "bg-emerald-600 text-white"
+            : active
+              ? "bg-teal-700 text-white"
+              : "bg-slate-200 text-slate-500"
+        }`}
+      >
+        {done ? <Check className="h-3 w-3" /> : index}
+      </span>
+      <span className="hidden sm:inline">{label}</span>
+    </div>
+  );
+}
