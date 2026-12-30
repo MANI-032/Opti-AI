@@ -1,0 +1,367 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Database,
+  Play,
+  Sparkles,
+} from "lucide-react";
+import {
+  CartesianGrid,
+  ReferenceLine,
+  ResponsiveContainer,
+  Scatter,
+  ScatterChart,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { useAuth } from "@/features/auth/useAuth";
+import {
+  DEFAULT_CALIBRATION_WEIGHTS,
+  refitDefocusModel,
+  type CalibrationWeights,
+  type RefitModelResult,
+  type TrainingPair,
+} from "@/lib/clinical/calibrationModel";
+import { formatDiopter } from "@/lib/clinical/diopterEstimator";
+import {
+  fetchActiveCalibrationWeights,
+  loadGroundTruthMerged,
+  type PrescriptionGroundTruthRecord,
+} from "@/lib/storage/sessionRepository";
+
+const SYNTHETIC_DEMO_PAIRS: readonly TrainingPair[] = [
+  { distanceLogMar: 0.15, sign: -1, actualSph: -0.5 },
+  { distanceLogMar: 0.25, sign: -1, actualSph: -0.75 },
+  { distanceLogMar: 0.35, sign: -1, actualSph: -1.25 },
+  { distanceLogMar: 0.5, sign: -1, actualSph: -1.75 },
+  { distanceLogMar: 0.65, sign: -1, actualSph: -2.25 },
+  { distanceLogMar: 0.8, sign: -1, actualSph: -2.75 },
+  { distanceLogMar: 1.0, sign: -1, actualSph: -3.5 },
+  { distanceLogMar: 0.2, sign: 1, actualSph: 0.5 },
+  { distanceLogMar: 0.4, sign: 1, actualSph: 1.0 },
+  { distanceLogMar: 0.6, sign: 1, actualSph: 1.5 },
+];
+
+export default function CalibrationFlywheelPage() {
+  const { user, configured } = useAuth();
+  const [activeWeights, setActiveWeights] = useState<CalibrationWeights>(
+    DEFAULT_CALIBRATION_WEIGHTS
+  );
+  const [records, setRecords] = useState<PrescriptionGroundTruthRecord[]>([]);
+  const [useSyntheticPreview, setUseSyntheticPreview] = useState(false);
+  const [refitPreview, setRefitPreview] = useState<RefitModelResult | null>(null);
+
+  useEffect(() => {
+    void fetchActiveCalibrationWeights().then((w) => setActiveWeights(w));
+    void loadGroundTruthMerged(user?.id ?? null).then((list) => setRecords(list));
+  }, [user?.id]);
+
+  const realPairs: TrainingPair[] = useMemo(() => {
+    const out: TrainingPair[] = [];
+    for (const r of records) {
+      if (r.odDistanceLogMar !== null && r.odSph !== undefined) {
+        out.push({
+          distanceLogMar: r.odDistanceLogMar,
+          sign: r.odSph > 0 ? 1 : r.odSph < 0 ? -1 : 0,
+          actualSph: r.odSph,
+        });
+      }
+      if (r.osDistanceLogMar !== null && r.osSph !== undefined) {
+        out.push({
+          distanceLogMar: r.osDistanceLogMar,
+          sign: r.osSph > 0 ? 1 : r.osSph < 0 ? -1 : 0,
+          actualSph: r.osSph,
+        });
+      }
+    }
+    return out;
+  }, [records]);
+
+  const displayedPairs = useSyntheticPreview ? SYNTHETIC_DEMO_PAIRS : realPairs;
+  const baselineEval = useMemo(
+    () => refitDefocusModel(displayedPairs),
+    [displayedPairs]
+  );
+
+  const chartPoints = useMemo(() => {
+    const source = refitPreview ? refitPreview.predictions : baselineEval.predictions;
+    return source.map((p) => ({
+      actual: p.actualSph,
+      predicted: refitPreview ? p.refitPredSph : p.baselinePredSph,
+      baseline: p.baselinePredSph,
+      logMar: p.distanceLogMar,
+    }));
+  }, [refitPreview, baselineEval]);
+
+  const handleRunPreview = () => {
+    const pairs = displayedPairs.length >= 2 ? displayedPairs : SYNTHETIC_DEMO_PAIRS;
+    if (displayedPairs.length < 2) {
+      setUseSyntheticPreview(true);
+    }
+    setRefitPreview(refitDefocusModel(pairs));
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-5xl space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:underline"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to OptiAI
+            </Link>
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+              AI Calibration Flywheel
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Continuous optometric defocus calibration grounded in real opt-in
+              prescriptions (zero server video data).
+            </p>
+          </div>
+
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700">
+            <Database className="h-3.5 w-3.5 text-teal-700" />
+            {configured ? "Supabase Connected" : "Local Guest Mode"}
+          </span>
+        </div>
+
+        {/* Metrics Strip */}
+        <div className="grid gap-4 sm:grid-cols-4">
+          <MetricCard
+            label="Active Model Version"
+            value={refitPreview ? refitPreview.weights.version : activeWeights.version}
+            sub={`k = ${(refitPreview ? refitPreview.weights.blendowskeK : activeWeights.blendowskeK).toFixed(4)} · bias ${(refitPreview ? refitPreview.weights.biasOffsetD : activeWeights.biasOffsetD).toFixed(2)} D`}
+          />
+          <MetricCard
+            label="Sample Eye Pairs"
+            value={String(displayedPairs.length)}
+            sub={useSyntheticPreview ? "Synthetic preview cohort" : "Saved Rx pairs"}
+          />
+          <MetricCard
+            label="Live MAE (Diopters)"
+            value={
+              displayedPairs.length > 0
+                ? `${(refitPreview ? refitPreview.weights.maeDiopters ?? 0 : baselineEval.baselineMaeDiopters).toFixed(2)} D`
+                : "—"
+            }
+            sub={
+              refitPreview && refitPreview.maeReductionD > 0
+                ? `Improved by ${refitPreview.maeReductionD.toFixed(2)} D`
+                : "Mean absolute error"
+            }
+            tone={refitPreview && refitPreview.maeReductionD > 0 ? "good" : "neutral"}
+          />
+          <MetricCard
+            label="Within ±0.50 D"
+            value={
+              displayedPairs.length > 0
+                ? `${(refitPreview ? refitPreview.weights.within050dPct ?? 0 : baselineEval.baselineWithin050dPct).toFixed(0)}%`
+                : "—"
+            }
+            sub="Clinical screening target"
+          />
+        </div>
+
+        {/* Interactive Refit Preview Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <Sparkles className="h-4 w-4 text-teal-700" />
+              Regularized Defocus Curve Refit
+            </div>
+            <p className="text-xs text-slate-500">
+              {realPairs.length >= 2
+                ? `Ready to preview parameter refitting on your ${realPairs.length} recorded eye pairs.`
+                : "No real Rx pairs saved yet — click below to preview live ridge regression on a clearly labeled 10-pair synthetic cohort."}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {useSyntheticPreview && (
+              <button
+                type="button"
+                onClick={() => {
+                  setUseSyntheticPreview(false);
+                  setRefitPreview(null);
+                }}
+                className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              >
+                Use Real Data Only
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleRunPreview}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-teal-800"
+            >
+              <Play className="h-3.5 w-3.5" />
+              Run Calibration Refit Preview
+            </button>
+          </div>
+        </div>
+
+        {/* Predicted vs Actual Diopters Scatter Plot */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Predicted vs. Actual Diopters
+              </h2>
+              <p className="text-xs text-slate-500">
+                Points closer to the dashed diagonal (y = x) indicate exact agreement
+                with clinical optometrist prescriptions.
+              </p>
+            </div>
+            {useSyntheticPreview && (
+              <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">
+                Synthetic Preview Data
+              </span>
+            )}
+          </div>
+
+          {chartPoints.length === 0 ? (
+            <div className="mt-4 flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-center text-xs text-slate-500">
+              <p>No prescription comparison pairs recorded yet.</p>
+              <p className="mt-1">
+                Complete a screening and use <strong>&ldquo;Compare &amp; calibrate&rdquo;</strong>{" "}
+                or click <strong>&ldquo;Run Calibration Refit Preview&rdquo;</strong> above.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-4 h-72 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <ScatterChart margin={{ top: 16, right: 24, left: 0, bottom: 16 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis
+                    type="number"
+                    dataKey="actual"
+                    name="Actual Rx"
+                    domain={[-4, 2]}
+                    tickFormatter={(v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}`}
+                    tick={{ fontSize: 11, fill: "#64748b" }}
+                    label={{
+                      value: "Actual Optometrist SPH (D)",
+                      position: "insideBottom",
+                      offset: -10,
+                      fontSize: 11,
+                      fill: "#64748b",
+                    }}
+                  />
+                  <YAxis
+                    type="number"
+                    dataKey="predicted"
+                    name="Predicted"
+                    domain={[-4, 2]}
+                    tickFormatter={(v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}`}
+                    tick={{ fontSize: 11, fill: "#64748b" }}
+                    label={{
+                      value: "OptiAI Predicted (D)",
+                      angle: -90,
+                      position: "insideLeft",
+                      fontSize: 11,
+                      fill: "#64748b",
+                    }}
+                  />
+                  <ReferenceLine
+                    segment={[
+                      { x: -4, y: -4 },
+                      { x: 2, y: 2 },
+                    ]}
+                    stroke="#0f766e"
+                    strokeDasharray="5 4"
+                    strokeOpacity={0.75}
+                  />
+                  <Tooltip
+                    cursor={{ strokeDasharray: "3 3" }}
+                    content={({ active, payload }) => {
+                      if (!active || !payload || payload.length === 0) return null;
+                      const pt = payload[0]?.payload as (typeof chartPoints)[number] | undefined;
+                      if (!pt) return null;
+                      return (
+                        <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
+                          <div className="font-mono">
+                            Actual: <strong>{formatDiopter(pt.actual)}</strong>
+                          </div>
+                          <div className="font-mono text-teal-700">
+                            {refitPreview ? "Refit" : "Baseline"}:{" "}
+                            <strong>{formatDiopter(pt.predicted)}</strong>
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            Δ = {Math.abs(pt.predicted - pt.actual).toFixed(2)} D
+                          </div>
+                        </div>
+                      );
+                    }}
+                  />
+                  <Scatter
+                    name={refitPreview ? "Refitted Model" : "Baseline Model"}
+                    data={chartPoints}
+                    fill="#0f766e"
+                  />
+                </ScatterChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {refitPreview && (
+            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-950">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <span>
+                Preview fit updated <strong>blendowske_k</strong> from{" "}
+                <span className="font-mono">0.3800</span> →{" "}
+                <span className="font-mono font-semibold">
+                  {refitPreview.weights.blendowskeK.toFixed(4)}
+                </span>{" "}
+                and <strong>bias_offset_d</strong> to{" "}
+                <span className="font-mono font-semibold">
+                  {refitPreview.weights.biasOffsetD >= 0 ? "+" : ""}
+                  {refitPreview.weights.biasOffsetD.toFixed(3)} D
+                </span>{" "}
+                (Baseline MAE: <span className="font-mono">{refitPreview.baselineMaeDiopters.toFixed(2)} D</span> →
+                Refit MAE:{" "}
+                <span className="font-mono font-semibold">
+                  {(refitPreview.weights.maeDiopters ?? 0).toFixed(2)} D
+                </span>
+                ).
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MetricCard({
+  label,
+  value,
+  sub,
+  tone = "neutral",
+}: {
+  label: string;
+  value: string;
+  sub: string;
+  tone?: "neutral" | "good";
+}) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+      <div className="text-[11px] font-medium text-slate-500">{label}</div>
+      <div
+        className={`mt-1 font-mono text-2xl font-bold ${
+          tone === "good" ? "text-emerald-700" : "text-slate-900"
+        }`}
+      >
+        {value}
+      </div>
+      <div className="mt-0.5 text-[11px] text-slate-400">{sub}</div>
+    </div>
+  );
+}

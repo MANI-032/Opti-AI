@@ -1,17 +1,22 @@
 "use client";
 
-import { Eye, History, Lock } from "lucide-react";
+import Link from "next/link";
+import { Cloud, Eye, History, Lock, Sparkles } from "lucide-react";
 
 interface AppHeaderProps {
   historyCount: number;
+  userEmail?: string | null;
   onGoHome: () => void;
   onOpenHistory: () => void;
+  onOpenAuth?: () => void;
 }
 
 export function AppHeader({
   historyCount,
+  userEmail = null,
   onGoHome,
   onOpenHistory,
+  onOpenAuth,
 }: AppHeaderProps) {
   return (
     <header className="no-print sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
@@ -19,7 +24,7 @@ export function AppHeader({
         <button
           type="button"
           onClick={onGoHome}
-          className="group flex items-center gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 rounded-lg"
+          className="group flex items-center gap-2.5 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
         >
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-700 text-white shadow-sm transition group-hover:bg-teal-800">
             <Eye className="h-5 w-5" />
@@ -30,7 +35,7 @@ export function AppHeader({
                 OptiAI
               </span>
               <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-teal-800">
-                Phase 2.5
+                Phase 3
               </span>
             </div>
             <p className="text-[11px] text-slate-500">
@@ -39,11 +44,19 @@ export function AppHeader({
           </div>
         </button>
 
-        <div className="flex items-center gap-2 sm:gap-3">
-          <div className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800 sm:inline-flex">
+        <div className="flex items-center gap-2">
+          <div className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800 lg:inline-flex">
             <Lock className="h-3 w-3" />
-            <span>100% On-Device · No Video Uploaded</span>
+            <span>100% On-Device Video</span>
           </div>
+
+          <Link
+            href="/calibration"
+            className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-xs transition hover:border-teal-300 hover:bg-teal-50/50 hover:text-teal-900 sm:inline-flex"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-teal-700" />
+            <span>AI Calibration</span>
+          </Link>
 
           <button
             type="button"
@@ -51,13 +64,28 @@ export function AppHeader({
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-xs transition hover:border-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
           >
             <History className="h-3.5 w-3.5 text-slate-500" />
-            <span>History</span>
+            <span className="hidden sm:inline">History</span>
             {historyCount > 0 && (
               <span className="rounded-full bg-teal-50 px-1.5 py-0.5 text-[10px] font-semibold text-teal-800">
                 {historyCount}
               </span>
             )}
           </button>
+
+          {onOpenAuth && (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-xs transition ${
+                userEmail
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
+                  : "border-teal-700 bg-teal-700 text-white hover:bg-teal-800"
+              }`}
+            >
+              <Cloud className="h-3.5 w-3.5" />
+              <span>{userEmail ? "Synced" : "Sign In"}</span>
+            </button>
+          )}
         </div>
       </div>
     </header>

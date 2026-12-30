@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowDown,
@@ -10,9 +10,11 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Globe,
   Wifi,
   WifiOff,
 } from "lucide-react";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { RemoteCommandValue, RemoteMessage } from "@/features/remote/sessionBus";
 
 function RemoteControllerInner() {
@@ -20,6 +22,7 @@ function RemoteControllerInner() {
   const sessionId = (searchParams.get("session") ?? "").toUpperCase();
 
   const [connected, setConnected] = useState(false);
+  const [transport, setTransport] = useState<"supabase" | "sse">("sse");
   const [stageLabel, setStageLabel] = useState("Paired Controller");
   const [stagePrompt, setStagePrompt] = useState(
     "Tap the open side of the E you see on your screen."
@@ -27,30 +30,83 @@ function RemoteControllerInner() {
   const [lastTap, setLastTap] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
+  const channelRef = useRef<ReturnType<
+    NonNullable<ReturnType<typeof getSupabaseBrowserClient>>["channel"]
+  > | null>(null);
+
   useEffect(() => {
     if (!sessionId) return;
 
-    const source = new EventSource(
-      `/api/remote?session=${encodeURIComponent(sessionId)}&role=phone`
-    );
+    const client = getSupabaseBrowserClient();
+    let cancelled = false;
+    let source: EventSource | null = null;
 
-    source.onopen = () => setConnected(true);
-    source.onerror = () => setConnected(false);
-
-    source.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(event.data) as RemoteMessage;
-        if (msg.type === "state") {
-          if (msg.label) setStageLabel(msg.label);
-          if (msg.prompt) setStagePrompt(msg.prompt);
+    const startSseFallback = () => {
+      if (cancelled) return;
+      setTransport("sse");
+      source = new EventSource(
+        `/api/remote?session=${encodeURIComponent(sessionId)}&role=phone`
+      );
+      source.onopen = () => {
+        if (!cancelled) setConnected(true);
+      };
+      source.onerror = () => {
+        if (!cancelled) setConnected(false);
+      };
+      source.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data) as RemoteMessage;
+          if (msg.type === "state") {
+            if (msg.label) setStageLabel(msg.label);
+            if (msg.prompt) setStagePrompt(msg.prompt);
+          }
+        } catch {
+          // Ignore keepalive pings
         }
-      } catch {
-        // Ignore keepalive pings
-      }
+      };
     };
 
+    if (client) {
+      const channel = client.channel(`optiai-remote:${sessionId}`, {
+        config: { broadcast: { self: false } },
+      });
+      channelRef.current = channel;
+
+      channel
+        .on("broadcast", { event: "state" }, (payload) => {
+          const data = payload?.payload as { label?: string; prompt?: string } | undefined;
+          if (!cancelled && data) {
+            if (data.label) setStageLabel(data.label);
+            if (data.prompt) setStagePrompt(data.prompt);
+          }
+        })
+        .subscribe((status) => {
+          if (cancelled) return;
+          if (status === "SUBSCRIBED") {
+            setTransport("supabase");
+            setConnected(true);
+            void channel.send({
+              type: "broadcast",
+              event: "paired",
+              payload: { sessionId, timestamp: Date.now() },
+            });
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            void client.removeChannel(channel);
+            channelRef.current = null;
+            startSseFallback();
+          }
+        });
+    } else {
+      startSseFallback();
+    }
+
     return () => {
-      source.close();
+      cancelled = true;
+      if (channelRef.current && client) {
+        void client.removeChannel(channelRef.current);
+        channelRef.current = null;
+      }
+      if (source) source.close();
     };
   }, [sessionId]);
 
@@ -64,15 +120,23 @@ function RemoteControllerInner() {
     }
 
     try {
-      await fetch("/api/remote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sessionId,
-          type: "command",
-          command,
-        }),
-      });
+      if (channelRef.current && transport === "supabase") {
+        await channelRef.current.send({
+          type: "broadcast",
+          event: "command",
+          payload: { command, timestamp: Date.now() },
+        });
+      } else {
+        await fetch("/api/remote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sessionId,
+            type: "command",
+            command,
+          }),
+        });
+      }
     } finally {
       window.setTimeout(() => setSending(false), 120);
     }
@@ -117,13 +181,17 @@ function RemoteControllerInner() {
         >
           {connected ? (
             <>
-              <Wifi className="h-3.5 w-3.5" />
-              Live
+              {transport === "supabase" ? (
+                <Globe className="h-3.5 w-3.5" />
+              ) : (
+                <Wifi className="h-3.5 w-3.5" />
+              )}
+              {transport === "supabase" ? "Realtime Live" : "SSE Live"}
             </>
           ) : (
             <>
               <WifiOff className="h-3.5 w-3.5" />
-              Reconnecting
+              Connecting
             </>
           )}
         </span>

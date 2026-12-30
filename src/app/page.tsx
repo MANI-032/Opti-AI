@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { DisclaimerBanner } from "@/components/DisclaimerBanner";
+import { AuthModal } from "@/features/auth/AuthModal";
+import { useAuth } from "@/features/auth/useAuth";
 import { AstigmatismDial } from "@/features/astigmatism/AstigmatismDial";
 import type { AstigmatismResult } from "@/features/astigmatism/astigmatismMath";
 import { CalibrationStudio } from "@/features/calibration/CalibrationStudio";
@@ -34,16 +36,25 @@ import {
   computeReliabilityBreakdown,
 } from "@/lib/clinical/assessment";
 import {
+  DEFAULT_CALIBRATION_WEIGHTS,
+  applyCalibration,
+  type CalibrationWeights,
+} from "@/lib/clinical/calibrationModel";
+import {
   estimateEyeDiopter,
   type DuochromeResult,
   type NearVisionResult,
 } from "@/lib/clinical/diopterEstimator";
+import { loadSessions } from "@/lib/storage/history";
 import {
-  clearAllSessions,
-  deleteSession,
-  loadSessions,
-  saveSession,
-} from "@/lib/storage/history";
+  clearSessionsSynced,
+  computeOffsetsFromRecords,
+  deleteSessionSynced,
+  fetchActiveCalibrationWeights,
+  loadGroundTruthMerged,
+  loadSessionsMerged,
+  saveSessionSynced,
+} from "@/lib/storage/sessionRepository";
 
 type AppView =
   | "landing"
@@ -68,10 +79,19 @@ function useIsClient(): boolean {
 
 export default function HomePage() {
   const isClient = useIsClient();
+  const auth = useAuth();
   const [view, setView] = useState<AppView>("landing");
   const [calibration, setCalibration] = useState<CalibrationData | null>(null);
   const [sessionState, setSessionState] = useState<StoredSession[] | null>(null);
   const [activeReport, setActiveReport] = useState<StoredSession | null>(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [activeWeights, setActiveWeights] = useState<CalibrationWeights>(
+    DEFAULT_CALIBRATION_WEIGHTS
+  );
+  const [personalOffsets, setPersonalOffsets] = useState<{
+    odOffsetD: number;
+    osOffsetD: number;
+  }>({ odOffsetD: 0, osOffsetD: 0 });
 
   const [pendingAcuity, setPendingAcuity] = useState<CompletedSessionData | null>(null);
   const [pendingDuochrome, setPendingDuochrome] = useState<DuochromeResult | null>(null);
@@ -80,6 +100,24 @@ export default function HomePage() {
   const [showHowItWorks, setShowHowItWorks] = useState(false);
 
   const history = sessionState ?? (isClient ? loadSessions() : []);
+
+  useEffect(() => {
+    let active = true;
+    void fetchActiveCalibrationWeights().then((w) => {
+      if (active) setActiveWeights(w);
+    });
+    void loadGroundTruthMerged(auth.user?.id ?? null).then((rxList) => {
+      if (active) setPersonalOffsets(computeOffsetsFromRecords(rxList));
+    });
+    if (auth.user?.id) {
+      void loadSessionsMerged(auth.user.id).then((merged) => {
+        if (active) setSessionState(merged);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [auth.user?.id]);
 
   const finalizeAndShowReport = (params: {
     acuityData: CompletedSessionData;
@@ -108,7 +146,7 @@ export default function HomePage() {
       acuityData.rightEye
     );
 
-    const diopterLeft = estimateEyeDiopter({
+    const rawLeft = estimateEyeDiopter({
       distanceLogMar: acuityData.leftEye.estimate.mean,
       posteriorSd: acuityData.leftEye.estimate.sd,
       duochrome: duochromeResult?.leftEye,
@@ -119,8 +157,21 @@ export default function HomePage() {
       manualFallback: calibration.telemetryMode === "manual-fallback",
       hitResolutionCeiling: acuityData.leftEye.hitResolutionCeiling,
     });
+    const calLeft = applyCalibration(
+      rawLeft,
+      acuityData.leftEye.estimate.mean,
+      activeWeights,
+      personalOffsets.osOffsetD
+    );
+    const diopterLeft = calLeft.wasAdjusted
+      ? {
+          ...rawLeft,
+          sphDiopter: calLeft.calibratedSphDiopter,
+          formattedSph: calLeft.formattedCalibratedSph,
+        }
+      : rawLeft;
 
-    const diopterRight = estimateEyeDiopter({
+    const rawRight = estimateEyeDiopter({
       distanceLogMar: acuityData.rightEye.estimate.mean,
       posteriorSd: acuityData.rightEye.estimate.sd,
       duochrome: duochromeResult?.rightEye,
@@ -131,6 +182,19 @@ export default function HomePage() {
       manualFallback: calibration.telemetryMode === "manual-fallback",
       hitResolutionCeiling: acuityData.rightEye.hitResolutionCeiling,
     });
+    const calRight = applyCalibration(
+      rawRight,
+      acuityData.rightEye.estimate.mean,
+      activeWeights,
+      personalOffsets.odOffsetD
+    );
+    const diopterRight = calRight.wasAdjusted
+      ? {
+          ...rawRight,
+          sphDiopter: calRight.calibratedSphDiopter,
+          formattedSph: calRight.formattedCalibratedSph,
+        }
+      : rawRight;
 
     const newSession: StoredSession = {
       id: `optiai-${Date.now()}`,
@@ -154,14 +218,18 @@ export default function HomePage() {
       assessment,
     };
 
-    const updated = saveSession(newSession);
-    setSessionState(updated);
+    const localImmediate = [newSession, ...history.filter((s) => s.id !== newSession.id)];
+    setSessionState(localImmediate);
     setActiveReport(newSession);
     setPendingAcuity(null);
     setPendingDuochrome(null);
     setPendingNear(null);
     setPendingContrast(null);
     setView("report");
+
+    void saveSessionSynced(newSession, auth.user?.id ?? null).then(({ sessions }) => {
+      setSessionState(sessions);
+    });
   };
 
   const advanceAfter = (
@@ -221,22 +289,24 @@ export default function HomePage() {
   };
 
   const handleDeleteSession = (id: string) => {
-    const updated = deleteSession(id);
-    setSessionState(updated);
-    if (activeReport?.id === id) {
-      if (updated[0]) {
-        setActiveReport(updated[0]);
-      } else {
-        setActiveReport(null);
-        setView("landing");
+    void deleteSessionSynced(id, auth.user?.id ?? null).then((updated) => {
+      setSessionState(updated);
+      if (activeReport?.id === id) {
+        if (updated[0]) {
+          setActiveReport(updated[0]);
+        } else {
+          setActiveReport(null);
+          setView("landing");
+        }
       }
-    }
+    });
   };
 
   const handleClearHistory = () => {
-    clearAllSessions();
-    setSessionState([]);
-    if (view === "history") setView("landing");
+    void clearSessionsSynced(auth.user?.id ?? null).then(() => {
+      setSessionState([]);
+      if (view === "history") setView("landing");
+    });
   };
 
   const handleOpenHistory = () => {
@@ -261,8 +331,10 @@ export default function HomePage() {
       {!isFullscreenFlow && (
         <AppHeader
           historyCount={history.length}
+          userEmail={auth.user?.email ?? null}
           onGoHome={() => setView("landing")}
           onOpenHistory={handleOpenHistory}
+          onOpenAuth={() => setShowAuthModal(true)}
         />
       )}
 
@@ -494,12 +566,33 @@ export default function HomePage() {
           <ScreeningReport
             session={activeReport}
             history={history}
+            userId={auth.user?.id ?? null}
             onSelectSession={(s) => setActiveReport(s)}
             onDeleteSession={handleDeleteSession}
             onClearHistory={handleClearHistory}
             onStartNewTest={() => setView("calibration")}
           />
         </main>
+      )}
+
+      {showAuthModal && (
+        <AuthModal
+          configured={auth.configured}
+          user={auth.user}
+          localSessionCount={isClient ? loadSessions().length : 0}
+          onClose={() => setShowAuthModal(false)}
+          onSignInPassword={auth.signInWithPassword}
+          onSignUpPassword={auth.signUpWithPassword}
+          onSignInMagicLink={auth.signInWithMagicLink}
+          onSignOut={auth.signOut}
+          onMigrated={() => {
+            if (auth.user?.id) {
+              void loadSessionsMerged(auth.user.id).then((merged) =>
+                setSessionState(merged)
+              );
+            }
+          }}
+        />
       )}
 
       {view === "history" && (

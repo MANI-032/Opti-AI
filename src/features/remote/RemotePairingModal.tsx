@@ -2,7 +2,16 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { CheckCircle2, Copy, Loader2, Smartphone, Wifi, X } from "lucide-react";
+import {
+  CheckCircle2,
+  Copy,
+  Globe,
+  Loader2,
+  Smartphone,
+  Wifi,
+  X,
+} from "lucide-react";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 interface RemotePairingModalProps {
   sessionId: string;
@@ -15,6 +24,7 @@ export function RemotePairingModal({
   phoneConnected,
   onClose,
 }: RemotePairingModalProps) {
+  const supabaseEnabled = isSupabaseConfigured();
   const [baseOrigin, setBaseOrigin] = useState<string>(() =>
     typeof window !== "undefined" ? window.location.origin : "http://localhost:3000"
   );
@@ -22,32 +32,35 @@ export function RemotePairingModal({
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const isLocalhost =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1");
+
   useEffect(() => {
+    // On production HTTPS deployments, use the public domain directly for 4G/5G/Wi-Fi pairing
+    if (!isLocalhost) return;
+
     let cancelled = false;
     void fetch("/api/remote?info=lan")
-      .then((res) => res.json())
-      .then((data: { lanAddresses?: string[] }) => {
-        if (cancelled) return;
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { lanAddresses?: string[] } | null) => {
+        if (cancelled || !data) return;
         const list = Array.isArray(data.lanAddresses) ? data.lanAddresses : [];
         setLanAddresses(list);
-        if (
-          list[0] &&
-          typeof window !== "undefined" &&
-          (window.location.hostname === "localhost" ||
-            window.location.hostname === "127.0.0.1")
-        ) {
+        if (list[0]) {
           const port = window.location.port ? `:${window.location.port}` : "";
           setBaseOrigin(`${window.location.protocol}//${list[0]}${port}`);
         }
       })
       .catch(() => {
-        // Keep current origin if LAN discovery unavailable
+        // Ignore if running on static export without /api/remote
       });
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isLocalhost]);
 
   const remoteUrl = `${baseOrigin.replace(/\/+$/, "")}/remote?session=${encodeURIComponent(
     sessionId
@@ -114,11 +127,27 @@ export function RemotePairingModal({
           </button>
         </div>
 
-        {/* Status Pill */}
+        {/* Status + Transport Pill */}
         <div className="mt-4 flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs">
-          <span className="font-mono font-semibold text-slate-700">
-            Code: {sessionId}
-          </span>
+          <div className="flex flex-col gap-0.5">
+            <span className="font-mono font-semibold text-slate-700">
+              Code: {sessionId}
+            </span>
+            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-teal-700">
+              {supabaseEnabled ? (
+                <>
+                  <Globe className="h-3 w-3" />
+                  Cloud Realtime (4G/5G &amp; Wi-Fi)
+                </>
+              ) : (
+                <>
+                  <Wifi className="h-3 w-3" />
+                  Local Wi-Fi SSE
+                </>
+              )}
+            </span>
+          </div>
+
           {phoneConnected ? (
             <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
               <CheckCircle2 className="h-4 w-4" />
@@ -148,12 +177,21 @@ export function RemotePairingModal({
           )}
 
           <p className="mt-3 text-center text-[11px] text-slate-500">
-            <Wifi className="mr-1 inline h-3.5 w-3.5 text-slate-400" />
-            Scan with your phone camera on the <strong>same Wi-Fi network</strong>.
+            {supabaseEnabled && !isLocalhost ? (
+              <>
+                <Globe className="mr-1 inline h-3.5 w-3.5 text-teal-600" />
+                Works over <strong>4G/5G or any Wi-Fi network</strong> worldwide.
+              </>
+            ) : (
+              <>
+                <Wifi className="mr-1 inline h-3.5 w-3.5 text-slate-400" />
+                Scan with your phone camera on the <strong>same Wi-Fi network</strong>.
+              </>
+            )}
           </p>
         </div>
 
-        {/* URL field & optional LAN selector */}
+        {/* Editable Host URL */}
         <div className="mt-4 space-y-2">
           <div className="flex items-center gap-2">
             <input

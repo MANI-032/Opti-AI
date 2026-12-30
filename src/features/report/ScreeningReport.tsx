@@ -19,6 +19,7 @@ import {
   SunMedium,
   Trash2,
 } from "lucide-react";
+import { PrescriptionCompareCard } from "@/features/calibration-flywheel/PrescriptionCompareCard";
 import {
   estimateEyeDiopter,
   type EyeDiopterEstimate,
@@ -33,6 +34,7 @@ import type { StoredSession } from "./types";
 interface ScreeningReportProps {
   session: StoredSession;
   history: StoredSession[];
+  userId?: string | null;
   onSelectSession: (session: StoredSession) => void;
   onDeleteSession: (sessionId: string) => void;
   onClearHistory: () => void;
@@ -42,6 +44,7 @@ interface ScreeningReportProps {
 export function ScreeningReport({
   session,
   history,
+  userId = null,
   onSelectSession,
   onDeleteSession,
   onClearHistory,
@@ -233,6 +236,16 @@ export function ScreeningReport({
             duochrome={duochromeResult?.leftEye ?? null}
           />
         </div>
+
+        {/* Opt-in real prescription comparison & personal calibration drawer */}
+        <PrescriptionCompareCard
+          sessionId={session.id}
+          userId={userId}
+          predictedOdSph={estRight.sphDiopter}
+          predictedOsSph={estLeft.sphDiopter}
+          odDistanceLogMar={session.rightEye.estimate.mean}
+          osDistanceLogMar={session.leftEye.estimate.mean}
+        />
 
         {/* Compact secondary Wellness & Screening Signals bar */}
         <div className="print-break-avoid flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-2xs">
