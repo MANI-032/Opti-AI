@@ -14,6 +14,8 @@ export type WebcamStatus =
   | "permission-denied"
   | "error";
 
+export type CalibrationMethod = "card" | "screen-diagonal";
+
 export interface ScreenCalibration {
   /** Card box width in CSS pixels matched to an ISO/IEC 7810 ID-1 card (85.60 mm). */
   boxWidthCssPx: number;
@@ -25,6 +27,10 @@ export interface ScreenCalibration {
   ppi: number;
   /** window.devicePixelRatio recorded when calibrated. */
   calibratedDpr: number;
+  /** How the user calibrated screen density. */
+  calibrationMethod?: CalibrationMethod;
+  /** Physical screen diagonal in inches when calibrated via screen-diagonal mode. */
+  diagonalInches?: number | null;
   calibratedAt: string;
 }
 

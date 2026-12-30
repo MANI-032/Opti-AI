@@ -113,6 +113,7 @@ export default function CalibrationFlywheelPage() {
           <div>
             <Link
               href="/"
+              prefetch={false}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:underline"
             >
               <ArrowLeft className="h-3.5 w-3.5" />

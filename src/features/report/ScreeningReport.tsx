@@ -20,6 +20,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { PrescriptionCompareCard } from "@/features/calibration-flywheel/PrescriptionCompareCard";
+import { getCosmicTier } from "@/features/certificate/cosmicTier";
+import { VisionCertificateModal } from "@/features/certificate/VisionCertificateModal";
 import {
   estimateEyeDiopter,
   type EyeDiopterEstimate,
@@ -35,6 +37,7 @@ interface ScreeningReportProps {
   session: StoredSession;
   history: StoredSession[];
   userId?: string | null;
+  autoOpenCertificate?: boolean;
   onSelectSession: (session: StoredSession) => void;
   onDeleteSession: (sessionId: string) => void;
   onClearHistory: () => void;
@@ -45,12 +48,14 @@ export function ScreeningReport({
   session,
   history,
   userId = null,
+  autoOpenCertificate = false,
   onSelectSession,
   onDeleteSession,
   onClearHistory,
   onStartNewTest,
 }: ScreeningReportProps) {
   const [activeTab, setActiveTab] = useState<"summary" | "clinical">("summary");
+  const [showCertificate, setShowCertificate] = useState(autoOpenCertificate);
   const {
     reliability,
     assessment,
@@ -95,6 +100,49 @@ export function ScreeningReport({
     contrast: contrastResult,
     astigmatism: astigmatismResult,
   });
+
+  const bestEyeLogMar = Math.min(
+    session.rightEye.estimate.mean,
+    session.leftEye.estimate.mean
+  );
+  const cosmicTier = getCosmicTier(bestEyeLogMar);
+  const odSnellen = logMarToSnellen(session.rightEye.estimate.mean);
+  const osSnellen = logMarToSnellen(session.leftEye.estimate.mean);
+  const calibrationBadge =
+    session.calibrationMethod === "screen-diagonal" && session.diagonalInches
+      ? `${session.diagonalInches}" Display Cal.`
+      : session.telemetryMode === "webcam"
+        ? "Card + Camera Verified"
+        : "ID-1 Card Calibrated";
+
+  const certificateData = {
+    dateLabel: new Date(session.createdAt).toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }),
+    calibrationBadge,
+    tier: cosmicTier,
+    odSph: estRight.formattedSph,
+    odAcuity: session.rightEye.hitResolutionCeiling
+      ? "6/6+ · 20/20+"
+      : `${odSnellen.metric} · ${odSnellen.imperial}`,
+    odSubtitle: estRight.conditionLabel,
+    osSph: estLeft.formattedSph,
+    osAcuity: session.leftEye.hitResolutionCeiling
+      ? "6/6+ · 20/20+"
+      : `${osSnellen.metric} · ${osSnellen.imperial}`,
+    osSubtitle: estLeft.conditionLabel,
+    reliabilityPct: reliability.overallScore,
+    contrastLabel: contrastResult ? contrastResult.category : null,
+    astigmatismLabel: astigmatismResult
+      ? astigmatismResult.hasFlag
+        ? astigmatismResult.estimatedAxisDeg !== null
+          ? `Axis ${astigmatismResult.estimatedAxisDeg}°`
+          : "Check"
+        : "Clear"
+      : null,
+  };
 
   const handleExportJson = () => {
     const blob = new Blob(
@@ -145,6 +193,14 @@ export function ScreeningReport({
         </div>
 
         <div className="no-print flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowCertificate(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 px-3.5 py-2 text-xs font-semibold text-cyan-200 shadow-sm ring-1 ring-cyan-400/40 transition hover:brightness-115"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
+            Share Cosmic Card
+          </button>
           <button
             type="button"
             onClick={handleExportJson}
@@ -462,7 +518,10 @@ export function ScreeningReport({
                   {session.pixelsPerMm.toFixed(2)} px/mm
                 </div>
                 <div className="text-[10px] text-slate-500">
-                  DPR {session.calibratedDpr.toFixed(2)} · {session.targetDistanceCm} cm
+                  {session.calibrationMethod === "screen-diagonal" && session.diagonalInches
+                    ? `${session.diagonalInches}" diag`
+                    : "ID-1 card"}{" "}
+                  · DPR {session.calibratedDpr.toFixed(2)} · {session.targetDistanceCm} cm
                 </div>
               </div>
               <div className="rounded-lg bg-slate-50 px-3 py-2.5">
@@ -580,6 +639,14 @@ export function ScreeningReport({
           </div>
         )}
       </div>
+
+      {showCertificate && (
+        <VisionCertificateModal
+          createdAtIso={session.createdAt}
+          renderData={certificateData}
+          onClose={() => setShowCertificate(false)}
+        />
+      )}
     </div>
   );
 }

@@ -33,6 +33,64 @@ export interface ScreenCalibrationMetrics {
   calibratedDpr: number;
 }
 
+export interface DiagonalCalibrationMetrics extends ScreenCalibrationMetrics {
+  diagonalInches: number;
+  equivalentCardWidthPx: number;
+  equivalentCardHeightPx: number;
+  method: "screen-diagonal";
+}
+
+export const MIN_SCREEN_DIAGONAL_INCHES = 4.0;
+export const MAX_SCREEN_DIAGONAL_INCHES = 85.0;
+
+/**
+ * Computes calibrated screen density and equivalent ISO/IEC 7810 ID-1 card
+ * pixel dimensions directly from a screen's physical diagonal size in inches.
+ */
+export function computeCalibrationFromScreenDiagonal(
+  diagonalInches: number,
+  screenWidthCss: number,
+  screenHeightCss: number,
+  dpr = 1
+): DiagonalCalibrationMetrics {
+  assertFinite(diagonalInches, "diagonalInches");
+  assertFinite(screenWidthCss, "screenWidthCss");
+  assertFinite(screenHeightCss, "screenHeightCss");
+  assertFinite(dpr, "dpr");
+
+  if (
+    diagonalInches < MIN_SCREEN_DIAGONAL_INCHES ||
+    diagonalInches > MAX_SCREEN_DIAGONAL_INCHES
+  ) {
+    throw new RangeError(
+      `diagonalInches must be between ${MIN_SCREEN_DIAGONAL_INCHES} and ${MAX_SCREEN_DIAGONAL_INCHES}, received ${diagonalInches}`
+    );
+  }
+  if (screenWidthCss <= 0 || screenHeightCss <= 0) {
+    throw new RangeError("screenWidthCss and screenHeightCss must be > 0");
+  }
+  if (dpr <= 0) {
+    throw new RangeError(`dpr must be > 0, received ${dpr}`);
+  }
+
+  const screenDiagonalCssPx = Math.hypot(screenWidthCss, screenHeightCss);
+  const diagonalMm = diagonalInches * MM_PER_INCH;
+  const pixelsPerMm = screenDiagonalCssPx / diagonalMm;
+  const physicalPixelsPerMm = pixelsPerMm * dpr;
+  const ppi = physicalPixelsPerMm * MM_PER_INCH;
+
+  return {
+    diagonalInches,
+    pixelsPerMm,
+    physicalPixelsPerMm,
+    ppi,
+    calibratedDpr: dpr,
+    equivalentCardWidthPx: ID1_CARD_WIDTH_MM * pixelsPerMm,
+    equivalentCardHeightPx: ID1_CARD_HEIGHT_MM * pixelsPerMm,
+    method: "screen-diagonal",
+  };
+}
+
 export type ResolutionQuality = "optimal" | "adequate" | "aliasing-risk";
 
 export interface OptotypeResolutionAssessment {

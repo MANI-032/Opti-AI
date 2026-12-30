@@ -166,6 +166,7 @@ export function PrescriptionCompareCard({
                 </span>
                 <Link
                   href="/calibration"
+                  prefetch={false}
                   className="inline-flex items-center gap-1 font-semibold text-teal-700 hover:underline"
                 >
                   <Sparkles className="h-3.5 w-3.5" />

@@ -45,6 +45,8 @@ export interface StoredSession {
   targetDistanceCm: number;
   pixelsPerMm: number;
   calibratedDpr: number;
+  calibrationMethod?: "card" | "screen-diagonal";
+  diagonalInches?: number | null;
   referenceFocalLocked: boolean;
   leftEye: EyeTestResult;
   rightEye: EyeTestResult;

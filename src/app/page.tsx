@@ -84,6 +84,7 @@ export default function HomePage() {
   const [calibration, setCalibration] = useState<CalibrationData | null>(null);
   const [sessionState, setSessionState] = useState<StoredSession[] | null>(null);
   const [activeReport, setActiveReport] = useState<StoredSession | null>(null);
+  const [autoOpenCertForId, setAutoOpenCertForId] = useState<string | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [activeWeights, setActiveWeights] = useState<CalibrationWeights>(
     DEFAULT_CALIBRATION_WEIGHTS
@@ -203,6 +204,8 @@ export default function HomePage() {
       targetDistanceCm: calibration.targetDistanceCm,
       pixelsPerMm: calibration.screen.pixelsPerMm,
       calibratedDpr: calibration.screen.calibratedDpr,
+      calibrationMethod: calibration.screen.calibrationMethod ?? "card",
+      diagonalInches: calibration.screen.diagonalInches ?? null,
       referenceFocalLocked: calibration.focal.referenceLocked,
       leftEye: acuityData.leftEye,
       rightEye: acuityData.rightEye,
@@ -221,6 +224,7 @@ export default function HomePage() {
     const localImmediate = [newSession, ...history.filter((s) => s.id !== newSession.id)];
     setSessionState(localImmediate);
     setActiveReport(newSession);
+    setAutoOpenCertForId(newSession.id);
     setPendingAcuity(null);
     setPendingDuochrome(null);
     setPendingNear(null);
@@ -312,6 +316,7 @@ export default function HomePage() {
   const handleOpenHistory = () => {
     const latest = history[0];
     if (latest) {
+      setAutoOpenCertForId(null);
       setActiveReport(latest);
       setView("report");
     } else {
@@ -564,10 +569,15 @@ export default function HomePage() {
       {view === "report" && activeReport && (
         <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
           <ScreeningReport
+            key={activeReport.id}
             session={activeReport}
             history={history}
             userId={auth.user?.id ?? null}
-            onSelectSession={(s) => setActiveReport(s)}
+            autoOpenCertificate={autoOpenCertForId === activeReport.id}
+            onSelectSession={(s) => {
+              setAutoOpenCertForId(null);
+              setActiveReport(s);
+            }}
             onDeleteSession={handleDeleteSession}
             onClearHistory={handleClearHistory}
             onStartNewTest={() => setView("calibration")}

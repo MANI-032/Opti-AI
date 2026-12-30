@@ -52,6 +52,7 @@ export function AppHeader({
 
           <Link
             href="/calibration"
+            prefetch={false}
             className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-xs transition hover:border-teal-300 hover:bg-teal-50/50 hover:text-teal-900 sm:inline-flex"
           >
             <Sparkles className="h-3.5 w-3.5 text-teal-700" />

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  ID1_CARD_HEIGHT_MM,
   ID1_CARD_WIDTH_MM,
   assessOptotypeResolution,
+  computeCalibrationFromScreenDiagonal,
   computeCalibrationMetrics,
   effectiveCssPixelsPerMm,
   formatLogMar,
@@ -128,5 +130,37 @@ describe("optical math", () => {
     expect(() => heightMmToCssPx(5, 0)).toThrow(RangeError);
     expect(() => computeCalibrationMetrics(0, 1)).toThrow(RangeError);
     expect(() => computeCalibrationMetrics(300, -1)).toThrow(RangeError);
+  });
+
+  it("computes accurate screen-diagonal calibration across 6.1, 15.6, and 27 inch displays", () => {
+    // 15.6" FHD laptop (1920x1080 CSS px @ DPR 1)
+    const laptop = computeCalibrationFromScreenDiagonal(15.6, 1920, 1080, 1);
+    expect(laptop.method).toBe("screen-diagonal");
+    expect(laptop.ppi).toBeCloseTo(141.21, 1);
+    expect(laptop.pixelsPerMm).toBeCloseTo(141.21 / 25.4, 2);
+    expect(laptop.equivalentCardWidthPx).toBeCloseTo(
+      ID1_CARD_WIDTH_MM * laptop.pixelsPerMm,
+      6
+    );
+    expect(laptop.equivalentCardHeightPx).toBeCloseTo(
+      ID1_CARD_HEIGHT_MM * laptop.pixelsPerMm,
+      6
+    );
+
+    // 27" 2K/QHD monitor (2560x1440 CSS px @ DPR 1)
+    const monitor = computeCalibrationFromScreenDiagonal(27, 2560, 1440, 1);
+    expect(monitor.ppi).toBeCloseTo(108.79, 1);
+    expect(monitor.equivalentCardWidthPx).toBeLessThan(laptop.equivalentCardWidthPx);
+
+    // 6.1" smartphone (390x844 CSS px @ DPR 3)
+    const phone = computeCalibrationFromScreenDiagonal(6.1, 390, 844, 3);
+    expect(phone.calibratedDpr).toBe(3);
+    expect(phone.physicalPixelsPerMm).toBeCloseTo(phone.pixelsPerMm * 3, 6);
+    expect(phone.ppi).toBeGreaterThan(400);
+
+    // Bounds validation (4.0" to 85.0")
+    expect(() => computeCalibrationFromScreenDiagonal(3.5, 1920, 1080, 1)).toThrow(RangeError);
+    expect(() => computeCalibrationFromScreenDiagonal(90, 1920, 1080, 1)).toThrow(RangeError);
+    expect(() => computeCalibrationFromScreenDiagonal(15.6, 0, 1080, 1)).toThrow(RangeError);
   });
 });
