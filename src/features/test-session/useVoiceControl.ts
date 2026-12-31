@@ -7,6 +7,16 @@ import {
   parseVoiceCommand,
   type VoiceCommand,
 } from "./voiceParser";
+import {
+  createVoiceRetryState,
+  reduceVoiceEnd,
+  reduceVoiceError,
+  reduceVoiceStartSuccess,
+  type VoiceRetryState,
+  type VoiceStatus,
+} from "./voiceStateMachine";
+
+export type { VoiceStatus };
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -58,13 +68,6 @@ function useSpeechSupported(): boolean {
   );
 }
 
-export type VoiceStatus =
-  | "idle"
-  | "starting"
-  | "listening"
-  | "unsupported"
-  | "permission-denied";
-
 export interface HeardFeedback {
   raw: string;
   targetLabel: string;
@@ -73,22 +76,26 @@ export interface HeardFeedback {
 }
 
 export interface UseVoiceControlOptions {
-  enabled: boolean;
+  /** Guard flag: when false, any active session is stopped immediately (never auto-starts). */
+  canListen?: boolean;
   onCommand: (cmd: Exclude<VoiceCommand, null>) => void;
 }
 
 export interface VoiceControlState {
   supported: boolean;
+  active: boolean;
   status: VoiceStatus;
   listening: boolean;
   lastHeard: string | null;
   heardFeedback: HeardFeedback | null;
   errorMessage: string | null;
+  enable: () => void;
+  disable: () => void;
+  toggle: () => void;
   retryStart: () => void;
 }
 
 const COMMAND_COOLDOWN_MS = 450;
-const RESTART_BACKOFF_MS = 180;
 const DEDUPE_WINDOW_MS = 1100;
 
 let sharedAudioCtx: AudioContext | null = null;
@@ -138,23 +145,29 @@ export function playVoiceConfirmationBeep(
 }
 
 /**
- * Resilient Web Speech API hook supporting W / M / E / 3, directional words, and Skip.
- * Automatically restarts on Android Chrome's frequent onend events with a 180 ms backoff,
- * enforces a 450 ms submission cooldown + transcript deduplication, and surfaces explicit
- * status states for one-tap mobile activation.
+ * Gesture-compliant, loop-proof Web Speech API hook supporting W / M / E / 3,
+ * directional words, and Skip.
+ * - Starts `recognition.start()` synchronously inside the user's click handler.
+ * - Never loops infinitely on network failures or embedded Chromium engines.
+ * - Restarts cleanly on valid Android Chrome utterance endings while active.
  */
 export function useVoiceControl({
-  enabled,
+  canListen = true,
   onCommand,
 }: UseVoiceControlOptions): VoiceControlState {
   const supported = useSpeechSupported();
+  const [active, setActive] = useState(false);
   const [status, setStatus] = useState<VoiceStatus>("idle");
   const [heardFeedback, setHeardFeedback] = useState<HeardFeedback | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [retryNonce, setRetryNonce] = useState(0);
 
   const onCommandRef = useRef(onCommand);
-  const enabledRef = useRef(enabled);
+  const canListenRef = useRef(canListen);
+  const activeRef = useRef(false);
+  const retryStateRef = useRef<VoiceRetryState>(createVoiceRetryState());
+  const restartTimerRef = useRef<number | null>(null);
+  const errorRetryQueuedRef = useRef(false);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const lastCommandAtRef = useRef(0);
   const lastDedupeKeyRef = useRef("");
   const lastDedupeAtRef = useRef(0);
@@ -164,197 +177,311 @@ export function useVoiceControl({
   }, [onCommand]);
 
   useEffect(() => {
-    enabledRef.current = enabled;
-  }, [enabled]);
+    canListenRef.current = canListen;
+  }, [canListen]);
 
-  const retryStart = useCallback(() => {
-    setErrorMessage(null);
-    setStatus("starting");
-    setRetryNonce((n) => n + 1);
+  const clearRestartTimer = useCallback(() => {
+    if (restartTimerRef.current !== null) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+    errorRetryQueuedRef.current = false;
   }, []);
 
-  useEffect(() => {
-    if (!enabled) {
-      return;
+  const detachAndStopRecognition = useCallback(() => {
+    const rec = recognitionRef.current;
+    recognitionRef.current = null;
+    if (!rec) return;
+    rec.onstart = null;
+    rec.onend = null;
+    rec.onerror = null;
+    rec.onresult = null;
+    try {
+      rec.stop();
+    } catch {
+      try {
+        rec.abort?.();
+      } catch {
+        // Ignore already-stopped instance errors
+      }
     }
+  }, []);
 
-    if (!supported) {
-      return;
+  const applyRetryState = useCallback((next: VoiceRetryState) => {
+    retryStateRef.current = next;
+    setStatus(next.status);
+    setErrorMessage(next.errorMessage);
+    if (next.fatalStop) {
+      activeRef.current = false;
+      setActive(false);
     }
+  }, []);
+
+  const startSessionRef = useRef<() => void>(() => {});
+
+  const startSession = useCallback(() => {
+    if (!activeRef.current || !canListenRef.current) return;
+    if (retryStateRef.current.fatalStop) return;
 
     const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) return;
+    if (!Ctor) {
+      activeRef.current = false;
+      setActive(false);
+      setStatus("unsupported");
+      return;
+    }
 
-    let cancelled = false;
-    let permissionDenied = false;
-    let restartTimer: number | null = null;
-    let activeRecognition: SpeechRecognitionInstance | null = null;
-    let handledFinalIndices = new Set<number>();
-    let handledInterimKeys = new Map<number, string>();
+    clearRestartTimer();
+    detachAndStopRecognition();
 
-    const scheduleRestart = () => {
-      if (cancelled || permissionDenied || !enabledRef.current) return;
-      if (restartTimer !== null) window.clearTimeout(restartTimer);
-      restartTimer = window.setTimeout(() => {
-        if (cancelled || permissionDenied || !enabledRef.current) return;
-        startRecognitionInstance();
-      }, RESTART_BACKOFF_MS);
+    const handledFinalIndices = new Set<number>();
+    const handledInterimKeys = new Map<number, string>();
+
+    const recognition = new Ctor();
+    recognitionRef.current = recognition;
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 3;
+    recognition.lang = "en-US";
+
+    recognition.onstart = () => {
+      if (recognitionRef.current !== recognition || !activeRef.current) return;
+      errorRetryQueuedRef.current = false;
+      applyRetryState(reduceVoiceStartSuccess(retryStateRef.current));
     };
 
-    const startRecognitionInstance = () => {
-      if (cancelled || permissionDenied || !enabledRef.current) return;
-      handledFinalIndices = new Set<number>();
-      handledInterimKeys = new Map<number, string>();
+    recognition.onerror = (ev) => {
+      if (recognitionRef.current !== recognition) return;
+      const err = ev.error ?? "unknown";
+      const transition = reduceVoiceError(retryStateRef.current, err);
+      applyRetryState(transition.state);
 
-      const recognition = new Ctor();
-      activeRecognition = recognition;
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.maxAlternatives = 3;
-      recognition.lang = "en-US";
+      if (transition.state.fatalStop) {
+        clearRestartTimer();
+        detachAndStopRecognition();
+        return;
+      }
 
-      recognition.onstart = () => {
-        if (cancelled || activeRecognition !== recognition) return;
-        setStatus("listening");
-        setErrorMessage(null);
-      };
-
-      recognition.onerror = (ev) => {
-        if (cancelled || activeRecognition !== recognition) return;
-        const err = ev.error ?? "unknown";
-        if (err === "not-allowed" || err === "service-not-allowed") {
-          permissionDenied = true;
-          setStatus("permission-denied");
-          setErrorMessage("Microphone permission denied. Tap Enable Mic after allowing access.");
-        } else if (err === "audio-capture") {
-          permissionDenied = true;
-          setStatus("permission-denied");
-          setErrorMessage("No microphone found or mic is busy.");
-        } else if (err !== "no-speech" && err !== "aborted") {
-          setErrorMessage("Voice reconnecting…");
+      if (transition.shouldRetry && activeRef.current && canListenRef.current) {
+        errorRetryQueuedRef.current = true;
+        if (restartTimerRef.current !== null) {
+          window.clearTimeout(restartTimerRef.current);
         }
-      };
+        restartTimerRef.current = window.setTimeout(() => {
+          errorRetryQueuedRef.current = false;
+          restartTimerRef.current = null;
+          if (activeRef.current && canListenRef.current && !retryStateRef.current.fatalStop) {
+            startSessionRef.current();
+          }
+        }, transition.retryDelayMs);
+      }
+    };
 
-      recognition.onresult = (event) => {
-        if (cancelled || activeRecognition !== recognition) return;
-        const results = event.results;
+    recognition.onresult = (event) => {
+      if (recognitionRef.current !== recognition || !activeRef.current) return;
+      const results = event.results;
 
-        for (let i = event.resultIndex; i < results.length; i++) {
-          const res = results[i];
-          if (!res) continue;
+      for (let i = event.resultIndex; i < results.length; i++) {
+        const res = results[i];
+        if (!res) continue;
 
-          // Parse primary transcript first; inspect alternatives only if primary is unmatched
-          let matchedCmd: VoiceCommand = null;
-          for (let altIdx = 0; altIdx < res.length; altIdx++) {
-            const altTranscript = res[altIdx]?.transcript ?? "";
-            if (!altTranscript) continue;
-            const parsed = parseVoiceCommand(altTranscript);
-            if (parsed) {
-              matchedCmd = parsed;
-              break;
+        let matchedCmd: VoiceCommand = null;
+        for (let altIdx = 0; altIdx < res.length; altIdx++) {
+          const altTranscript = res[altIdx]?.transcript ?? "";
+          if (!altTranscript) continue;
+          const parsed = parseVoiceCommand(altTranscript);
+          if (parsed) {
+            matchedCmd = parsed;
+            break;
+          }
+        }
+        if (!matchedCmd) continue;
+
+        const commandKey =
+          matchedCmd.kind === "skip"
+            ? "skip"
+            : `orientation:${matchedCmd.orientation}`;
+        const now = performance.now();
+
+        if (res.isFinal) {
+          if (handledFinalIndices.has(i)) continue;
+          handledFinalIndices.add(i);
+          if (handledInterimKeys.get(i) === commandKey) continue;
+        } else {
+          if (handledInterimKeys.get(i) === commandKey) continue;
+        }
+
+        const sameAsRecentDedupe =
+          commandKey === lastDedupeKeyRef.current &&
+          now - lastDedupeAtRef.current < DEDUPE_WINDOW_MS &&
+          !res.isFinal;
+        if (sameAsRecentDedupe) continue;
+
+        if (now - lastCommandAtRef.current < COMMAND_COOLDOWN_MS) continue;
+
+        lastCommandAtRef.current = now;
+        lastDedupeKeyRef.current = commandKey;
+        lastDedupeAtRef.current = now;
+        if (!res.isFinal) {
+          handledInterimKeys.set(i, commandKey);
+        }
+
+        const raw = getVoiceCommandHeardLabel(matchedCmd);
+        const targetLabel = getVoiceCommandTargetLabel(matchedCmd);
+        setHeardFeedback({
+          raw,
+          targetLabel,
+          command: matchedCmd,
+          timestamp: Date.now(),
+        });
+        onCommandRef.current(matchedCmd);
+      }
+    };
+
+    recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
+
+      // Avoid double-restarting or stacking a shorter backoff while a network retry is pending
+      if (errorRetryQueuedRef.current) return;
+
+      const transition = reduceVoiceEnd(
+        retryStateRef.current,
+        activeRef.current && canListenRef.current
+      );
+      applyRetryState(transition.state);
+
+      if (transition.shouldRestart) {
+        if (restartTimerRef.current !== null) {
+          window.clearTimeout(restartTimerRef.current);
+        }
+        restartTimerRef.current = window.setTimeout(() => {
+          restartTimerRef.current = null;
+          if (activeRef.current && canListenRef.current && !retryStateRef.current.fatalStop) {
+            startSessionRef.current();
+          }
+        }, transition.restartDelayMs);
+      }
+    };
+
+    // Call start() synchronously in this frame so browser user-gesture activation is preserved
+    try {
+      setStatus("starting");
+      recognition.start();
+    } catch (err) {
+      const name = err instanceof Error ? err.name : "";
+      const errCode =
+        name === "NotAllowedError" ? "not-allowed" : "unknown";
+      const transition = reduceVoiceError(retryStateRef.current, errCode);
+      applyRetryState(transition.state);
+      if (transition.state.fatalStop) {
+        detachAndStopRecognition();
+      } else {
+        const endTransition = reduceVoiceEnd(
+          retryStateRef.current,
+          activeRef.current && canListenRef.current
+        );
+        applyRetryState(endTransition.state);
+        if (endTransition.shouldRestart) {
+          restartTimerRef.current = window.setTimeout(() => {
+            restartTimerRef.current = null;
+            if (activeRef.current && canListenRef.current && !retryStateRef.current.fatalStop) {
+              startSessionRef.current();
             }
-          }
-          if (!matchedCmd) continue;
-
-          const commandKey =
-            matchedCmd.kind === "skip"
-              ? "skip"
-              : `orientation:${matchedCmd.orientation}`;
-          const now = performance.now();
-
-          if (res.isFinal) {
-            if (handledFinalIndices.has(i)) continue;
-            handledFinalIndices.add(i);
-            // Skip duplicate firing when interim already fired this same result slot
-            if (handledInterimKeys.get(i) === commandKey) continue;
-          } else {
-            if (handledInterimKeys.get(i) === commandKey) continue;
-          }
-
-          const sameAsRecentDedupe =
-            commandKey === lastDedupeKeyRef.current &&
-            now - lastDedupeAtRef.current < DEDUPE_WINDOW_MS &&
-            !res.isFinal;
-          if (sameAsRecentDedupe) continue;
-
-          if (now - lastCommandAtRef.current < COMMAND_COOLDOWN_MS) continue;
-
-          lastCommandAtRef.current = now;
-          lastDedupeKeyRef.current = commandKey;
-          lastDedupeAtRef.current = now;
-          if (!res.isFinal) {
-            handledInterimKeys.set(i, commandKey);
-          }
-
-          const raw = getVoiceCommandHeardLabel(matchedCmd);
-          const targetLabel = getVoiceCommandTargetLabel(matchedCmd);
-          setHeardFeedback({
-            raw,
-            targetLabel,
-            command: matchedCmd,
-            timestamp: Date.now(),
-          });
-          onCommandRef.current(matchedCmd);
+          }, endTransition.restartDelayMs);
         }
-      };
-
-      recognition.onend = () => {
-        if (cancelled || activeRecognition !== recognition) return;
-        activeRecognition = null;
-        if (!permissionDenied && enabledRef.current) {
-          setStatus("starting");
-          scheduleRestart();
-        } else if (!permissionDenied) {
-          setStatus("idle");
-        }
-      };
-
-      try {
-        setStatus("starting");
-        recognition.start();
-      } catch {
-        scheduleRestart();
       }
+    }
+  }, [applyRetryState, clearRestartTimer, detachAndStopRecognition]);
+
+  useEffect(() => {
+    startSessionRef.current = startSession;
+  }, [startSession]);
+
+  const disable = useCallback(() => {
+    activeRef.current = false;
+    clearRestartTimer();
+    detachAndStopRecognition();
+    retryStateRef.current = {
+      ...createVoiceRetryState(),
+      status: "idle",
     };
+    setActive(false);
+    setStatus("idle");
+    setErrorMessage(null);
+  }, [clearRestartTimer, detachAndStopRecognition]);
 
-    startRecognitionInstance();
+  /**
+   * Call synchronously inside a button click handler so Chrome, Edge, and iOS
+   * Safari honor the required user gesture for microphone / speech activation.
+   */
+  const enable = useCallback(() => {
+    if (!supported) {
+      setStatus("unsupported");
+      return;
+    }
+    if (!canListenRef.current) return;
 
+    retryStateRef.current = createVoiceRetryState();
+    activeRef.current = true;
+    setActive(true);
+    setErrorMessage(null);
+    setStatus("starting");
+    startSession();
+  }, [supported, startSession]);
+
+  const toggle = useCallback(() => {
+    if (activeRef.current && !retryStateRef.current.fatalStop) {
+      disable();
+    } else {
+      enable();
+    }
+  }, [disable, enable]);
+
+  // Teardown only when component unmounts or stage pauses (never auto-starts inside useEffect)
+  useEffect(() => {
+    if (!canListen && activeRef.current) {
+      activeRef.current = false;
+      clearRestartTimer();
+      detachAndStopRecognition();
+      retryStateRef.current = {
+        ...createVoiceRetryState(),
+        status: "idle",
+      };
+      const t = window.setTimeout(() => {
+        setActive(false);
+        setStatus("idle");
+        setErrorMessage(null);
+      }, 0);
+      return () => window.clearTimeout(t);
+    }
+  }, [canListen, clearRestartTimer, detachAndStopRecognition]);
+
+  useEffect(() => {
     return () => {
-      cancelled = true;
-      if (restartTimer !== null) window.clearTimeout(restartTimer);
-      if (activeRecognition) {
-        const rec = activeRecognition;
-        activeRecognition = null;
-        rec.onstart = null;
-        rec.onend = null;
-        rec.onerror = null;
-        rec.onresult = null;
-        try {
-          rec.stop();
-        } catch {
-          try {
-            rec.abort?.();
-          } catch {
-            // ignore detached stop errors
-          }
-        }
-      }
+      activeRef.current = false;
+      clearRestartTimer();
+      detachAndStopRecognition();
     };
-  }, [enabled, supported, retryNonce]);
+  }, [clearRestartTimer, detachAndStopRecognition]);
 
   const effectiveStatus: VoiceStatus = !supported
     ? "unsupported"
-    : !enabled
+    : !canListen
       ? "idle"
       : status;
 
   return {
     supported,
+    active: supported && canListen ? active : false,
     status: effectiveStatus,
     listening: effectiveStatus === "listening",
-    lastHeard: enabled && heardFeedback ? heardFeedback.raw : null,
-    heardFeedback: enabled ? heardFeedback : null,
-    errorMessage: enabled ? errorMessage : null,
-    retryStart,
+    lastHeard: heardFeedback?.raw ?? null,
+    heardFeedback: canListen && active ? heardFeedback : null,
+    errorMessage: supported && canListen ? errorMessage : null,
+    enable,
+    disable,
+    toggle,
+    retryStart: enable,
   };
 }

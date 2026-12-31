@@ -32,7 +32,7 @@ function createSeededRng(seed: number): () => number {
   };
 }
 
-function wrapCanvasText(
+function wrapBalancedCanvasText(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number
@@ -40,9 +40,32 @@ function wrapCanvasText(
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
 
+  const full = words.join(" ");
+  if (ctx.measureText(full).width <= maxWidth || words.length === 1) {
+    return [full];
+  }
+
+  // Try a balanced 2-line split first so short orphans like "focus." never sit alone
+  let bestSplit: [string, string] | null = null;
+  let bestDiff = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const line1 = words.slice(0, i).join(" ");
+    const line2 = words.slice(i).join(" ");
+    const w1 = ctx.measureText(line1).width;
+    const w2 = ctx.measureText(line2).width;
+    if (w1 <= maxWidth && w2 <= maxWidth) {
+      const diff = Math.abs(w1 - w2);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestSplit = [line1, line2];
+      }
+    }
+  }
+  if (bestSplit) return bestSplit;
+
+  // Fallback to greedy wrap if more than 2 lines are required
   const lines: string[] = [];
   let current = words[0] ?? "";
-
   for (let i = 1; i < words.length; i++) {
     const word = words[i] ?? "";
     const candidate = `${current} ${word}`;
@@ -358,7 +381,7 @@ export function renderCertificateToCanvas(
   const taglineMaxW = width - taglineSideInset * 2;
   ctx.font = `500 ${taglineFontSize}px ${fontStack}`;
   ctx.fillStyle = "rgba(203, 213, 225, 0.9)";
-  const taglineLines = wrapCanvasText(ctx, data.tier.tagline, taglineMaxW);
+  const taglineLines = wrapBalancedCanvasText(ctx, data.tier.tagline, taglineMaxW);
   const taglineStartY = pillY + pillH + (isStory ? 50 : 38);
   taglineLines.forEach((line, idx) => {
     ctx.fillText(line, width / 2, taglineStartY + idx * taglineLineHeight);

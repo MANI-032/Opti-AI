@@ -39,7 +39,6 @@ function RemoteControllerInner() {
   );
   const [lastTap, setLastTap] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [voiceMuted, setVoiceMuted] = useState(false);
   const [highlightedAction, setHighlightedAction] = useState<
     Orientation | "skip" | null
@@ -182,7 +181,7 @@ function RemoteControllerInner() {
 
   // Hands-free Voice Mode (W / M / E / 3, Up/Down/Left/Right, Skip)
   const voice = useVoiceControl({
-    enabled: Boolean(sessionId) && voiceEnabled,
+    canListen: Boolean(sessionId),
     onCommand: (cmd) => {
       if (cmd.kind === "skip") {
         flashActionButton("skip");
@@ -293,12 +292,14 @@ function RemoteControllerInner() {
             type="button"
             disabled={!voice.supported}
             onClick={() => {
-              if (!voiceEnabled) {
-                setVoiceEnabled(true);
-              } else if (voice.status === "permission-denied") {
+              if (
+                voice.status === "permission-denied" ||
+                voice.status === "unsupported-engine" ||
+                voice.status === "error"
+              ) {
                 voice.retryStart();
               } else {
-                setVoiceEnabled(false);
+                voice.toggle();
               }
             }}
             className={`flex flex-1 items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
@@ -306,7 +307,9 @@ function RemoteControllerInner() {
                 ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-200"
                 : voice.status === "starting"
                   ? "border-teal-400/50 bg-teal-500/15 text-teal-200"
-                  : voice.status === "permission-denied"
+                  : voice.status === "permission-denied" ||
+                      voice.status === "unsupported-engine" ||
+                      voice.status === "error"
                     ? "border-amber-400/60 bg-amber-500/20 text-amber-200"
                     : "border-slate-700 bg-slate-900 text-slate-200 hover:border-teal-500/60"
             }`}
@@ -323,13 +326,15 @@ function RemoteControllerInner() {
                   ? "Voice Mode On (W / M / E / 3)"
                   : voice.status === "starting"
                     ? "Starting Mic…"
-                    : voice.status === "permission-denied"
-                      ? "Mic Blocked — Tap Enable Mic"
+                    : voice.status === "permission-denied" ||
+                        voice.status === "unsupported-engine" ||
+                        voice.status === "error"
+                      ? "Voice Unavailable — Try Again"
                       : "Voice Mode (W / M / E / 3)"}
             </span>
           </button>
 
-          {voiceEnabled && voice.supported && (
+          {voice.active && voice.supported && (
             <button
               type="button"
               onClick={() => setVoiceMuted((m) => !m)}
@@ -346,9 +351,23 @@ function RemoteControllerInner() {
         </div>
 
         {voice.errorMessage && (
-          <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-center text-xs text-amber-200">
-            {voice.errorMessage}
-          </p>
+          <div
+            role="alert"
+            className="flex flex-col items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2.5 text-center text-xs leading-relaxed text-amber-200"
+          >
+            <span>{voice.errorMessage}</span>
+            {(voice.status === "permission-denied" ||
+              voice.status === "unsupported-engine" ||
+              voice.status === "error") && (
+              <button
+                type="button"
+                onClick={voice.retryStart}
+                className="rounded-lg border border-amber-400/50 bg-amber-500/20 px-3 py-1 text-[11px] font-semibold text-amber-100 hover:bg-amber-500/30"
+              >
+                Try Again
+              </button>
+            )}
+          </div>
         )}
 
         {voice.heardFeedback && (

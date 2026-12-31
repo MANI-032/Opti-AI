@@ -123,7 +123,6 @@ export function TestSession({
   const [blankMask, setBlankMask] = useState(false);
   const [pauseReason, setPauseReason] = useState<PauseReason>(null);
   const [leftResult, setLeftResult] = useState<EyeTestResult | null>(null);
-  const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [voiceMuted, setVoiceMuted] = useState(false);
   const [highlightedAction, setHighlightedAction] = useState<
     Orientation | "skip" | null
@@ -386,7 +385,7 @@ export function TestSession({
 
   // Hands-free Web Speech voice control (W / M / E / 3, Up/Down/Left/Right, Skip)
   const voice = useVoiceControl({
-    enabled: isTesting && voiceEnabled,
+    canListen: isTesting,
     onCommand: (cmd) => {
       if (cmd.kind === "skip") {
         flashActionButton("skip");
@@ -543,19 +542,23 @@ export function TestSession({
                 type="button"
                 disabled={!voice.supported}
                 onClick={() => {
-                  if (!voiceEnabled) {
-                    setVoiceEnabled(true);
-                  } else if (voice.status === "permission-denied") {
+                  if (
+                    voice.status === "permission-denied" ||
+                    voice.status === "unsupported-engine" ||
+                    voice.status === "error"
+                  ) {
                     voice.retryStart();
                   } else {
-                    setVoiceEnabled(false);
+                    voice.toggle();
                   }
                 }}
                 title={
                   !voice.supported
                     ? "Speech recognition unavailable in this browser"
-                    : voice.status === "permission-denied"
-                      ? "Tap to retry microphone access"
+                    : voice.status === "permission-denied" ||
+                        voice.status === "unsupported-engine" ||
+                        voice.status === "error"
+                      ? "Tap to retry voice recognition"
                       : undefined
                 }
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
@@ -563,7 +566,9 @@ export function TestSession({
                     ? "border-emerald-300 bg-emerald-50 text-emerald-800"
                     : voice.status === "starting"
                       ? "border-teal-300 bg-teal-50 text-teal-800"
-                      : voice.status === "permission-denied"
+                      : voice.status === "permission-denied" ||
+                          voice.status === "unsupported-engine" ||
+                          voice.status === "error"
                         ? "border-amber-300 bg-amber-50 text-amber-900"
                         : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                 }`}
@@ -579,14 +584,16 @@ export function TestSession({
                     : voice.status === "listening"
                       ? "Voice On"
                       : voice.status === "starting"
-                        ? "Starting…"
-                        : voice.status === "permission-denied"
-                          ? "Enable Mic"
+                        ? "Starting Mic…"
+                        : voice.status === "permission-denied" ||
+                            voice.status === "unsupported-engine" ||
+                            voice.status === "error"
+                          ? "Try Again"
                           : "Enable Mic"}
                 </span>
               </button>
 
-              {voiceEnabled && voice.supported && (
+              {voice.active && voice.supported && (
                 <button
                   type="button"
                   onClick={() => setVoiceMuted((m) => !m)}
@@ -742,9 +749,23 @@ export function TestSession({
                 </div>
               )}
               {voice.errorMessage && (
-                <span className="rounded-full bg-amber-50 px-3 py-1 text-xs text-amber-800">
-                  {voice.errorMessage}
-                </span>
+                <div
+                  role="alert"
+                  className="inline-flex max-w-lg flex-wrap items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-center text-xs font-medium text-amber-900"
+                >
+                  <span>{voice.errorMessage}</span>
+                  {(voice.status === "permission-denied" ||
+                    voice.status === "unsupported-engine" ||
+                    voice.status === "error") && (
+                    <button
+                      type="button"
+                      onClick={voice.retryStart}
+                      className="rounded-md border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
+                    >
+                      Try Again
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 

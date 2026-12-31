@@ -36,7 +36,7 @@ export function AppHeader({
                 OptiAI
               </span>
               <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-teal-800">
-                Phase 3
+                OptiAI · Live
               </span>
             </div>
             <p className="text-[11px] text-slate-500">
