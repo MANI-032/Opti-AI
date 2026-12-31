@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { DisclaimerBanner } from "@/components/DisclaimerBanner";
+import { IosInstallBanner } from "@/components/InstallPwaButton";
 import { AuthModal } from "@/features/auth/AuthModal";
 import { useAuth } from "@/features/auth/useAuth";
 import { AstigmatismDial } from "@/features/astigmatism/AstigmatismDial";
@@ -397,6 +398,8 @@ export default function HomePage() {
                 Estimated −D / +D in 0.25 D steps
               </span>
             </div>
+
+            <IosInstallBanner />
           </div>
 
           <div className="mt-14 grid gap-4 sm:grid-cols-3">

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Cloud, Eye, History, Lock, Sparkles } from "lucide-react";
+import { InstallPwaButton } from "./InstallPwaButton";
 
 interface AppHeaderProps {
   historyCount: number;
@@ -58,6 +59,8 @@ export function AppHeader({
             <Sparkles className="h-3.5 w-3.5 text-teal-700" />
             <span>AI Calibration</span>
           </Link>
+
+          <InstallPwaButton />
 
           <button
             type="button"

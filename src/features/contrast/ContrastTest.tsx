@@ -1,7 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Mic, MicOff, Smartphone, SunMedium, X } from "lucide-react";
+import {
+  ArrowRight,
+  Mic,
+  MicOff,
+  Smartphone,
+  SunMedium,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import { TumblingE } from "@/components/TumblingE";
 import {
   effectiveCssPixelsPerMm,
@@ -16,7 +25,10 @@ import {
 import type { CalibrationData } from "@/features/calibration/types";
 import { useRemoteController } from "@/features/remote/useRemoteController";
 import { OrientationPad } from "@/features/test-session/OrientationPad";
-import { useVoiceControl } from "@/features/test-session/useVoiceControl";
+import {
+  playVoiceConfirmationBeep,
+  useVoiceControl,
+} from "@/features/test-session/useVoiceControl";
 import {
   ContrastStaircaseEngine,
   computeSuprathresholdLogMar,
@@ -43,11 +55,27 @@ export function ContrastTest({
   const [trialCount, setTrialCount] = useState(0);
   const [blankMask, setBlankMask] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [voiceMuted, setVoiceMuted] = useState(false);
+  const [highlightedAction, setHighlightedAction] = useState<
+    Orientation | "skip" | null
+  >(null);
 
   const engineRef = useRef<ContrastStaircaseEngine>(new ContrastStaircaseEngine());
   const startedAtRef = useRef(0);
   const blankTimerRef = useRef<number | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
   const stimulusLogMar = computeSuprathresholdLogMar(worseEyeLogMar);
+
+  const flashActionButton = useCallback((action: Orientation | "skip") => {
+    setHighlightedAction(action);
+    if (highlightTimerRef.current) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedAction(null);
+      highlightTimerRef.current = null;
+    }, 220);
+  }, []);
 
   const dpr =
     typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
@@ -98,8 +126,15 @@ export function ContrastTest({
   const voice = useVoiceControl({
     enabled: started && voiceEnabled,
     onCommand: (cmd) => {
-      if (cmd.kind === "skip") submitTrial(null, true);
-      else submitTrial(cmd.orientation, false);
+      if (cmd.kind === "skip") {
+        flashActionButton("skip");
+        playVoiceConfirmationBeep("skip", voiceMuted);
+        submitTrial(null, true);
+      } else {
+        flashActionButton(cmd.orientation);
+        playVoiceConfirmationBeep("orientation", voiceMuted);
+        submitTrial(cmd.orientation, false);
+      }
     },
   });
 
@@ -140,6 +175,7 @@ export function ContrastTest({
   useEffect(() => {
     return () => {
       if (blankTimerRef.current) window.clearTimeout(blankTimerRef.current);
+      if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current);
     };
   }, []);
 
@@ -180,23 +216,56 @@ export function ContrastTest({
               Remote live
             </span>
           )}
-          {started && voice.supported && (
-            <button
-              type="button"
-              onClick={() => setVoiceEnabled((v) => !v)}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
-                voice.listening
-                  ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              {voice.listening ? (
-                <Mic className="h-3 w-3 animate-pulse text-emerald-600" />
-              ) : (
-                <MicOff className="h-3 w-3" />
+          {started && (
+            <>
+              <button
+                type="button"
+                disabled={!voice.supported}
+                onClick={() => {
+                  if (!voiceEnabled) setVoiceEnabled(true);
+                  else if (voice.status === "permission-denied") voice.retryStart();
+                  else setVoiceEnabled(false);
+                }}
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
+                  voice.status === "listening"
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                    : voice.status === "starting"
+                      ? "border-teal-300 bg-teal-50 text-teal-800"
+                      : voice.status === "permission-denied"
+                        ? "border-amber-300 bg-amber-50 text-amber-900"
+                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {voice.status === "listening" ? (
+                  <Mic className="h-3 w-3 animate-pulse text-emerald-600" />
+                ) : (
+                  <MicOff className="h-3 w-3" />
+                )}
+                <span className="hidden sm:inline">
+                  {!voice.supported
+                    ? "No Voice"
+                    : voice.status === "listening"
+                      ? "Voice On"
+                      : voice.status === "starting"
+                        ? "Starting…"
+                        : "Enable Mic"}
+                </span>
+              </button>
+              {voiceEnabled && voice.supported && (
+                <button
+                  type="button"
+                  onClick={() => setVoiceMuted((m) => !m)}
+                  aria-label={voiceMuted ? "Unmute voice beep" : "Mute voice beep"}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                >
+                  {voiceMuted ? (
+                    <VolumeX className="h-3.5 w-3.5 text-slate-400" />
+                  ) : (
+                    <Volume2 className="h-3.5 w-3.5 text-teal-700" />
+                  )}
+                </button>
               )}
-              {voice.listening ? "Voice On" : "Voice"}
-            </button>
+            </>
           )}
           <button
             type="button"
@@ -247,9 +316,9 @@ export function ContrastTest({
         ) : (
           <div className="flex w-full max-w-2xl flex-1 flex-col items-center justify-between py-2">
             <div className="flex h-7 items-center justify-center">
-              {voice.lastHeard && (
-                <span className="rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-medium text-emerald-700">
-                  Heard: &ldquo;{voice.lastHeard}&rdquo;
+              {voice.errorMessage && (
+                <span className="rounded-full bg-amber-50 px-3 py-0.5 text-xs font-medium text-amber-800">
+                  {voice.errorMessage}
                 </span>
               )}
             </div>
@@ -267,6 +336,8 @@ export function ContrastTest({
               disabled={blankMask}
               onRespond={(dir) => submitTrial(dir, false)}
               onSkip={() => submitTrial(null, true)}
+              highlightedAction={highlightedAction}
+              heardBadge={voice.heardFeedback}
             />
           </div>
         )}

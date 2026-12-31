@@ -11,6 +11,8 @@ import {
   MicOff,
   Ruler,
   Smartphone,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { TumblingE } from "@/components/TumblingE";
@@ -37,7 +39,10 @@ import { RemotePairingModal } from "@/features/remote/RemotePairingModal";
 import { useRemoteController } from "@/features/remote/useRemoteController";
 import { GuardrailOverlay } from "./GuardrailOverlay";
 import { OrientationPad } from "./OrientationPad";
-import { useVoiceControl } from "./useVoiceControl";
+import {
+  playVoiceConfirmationBeep,
+  useVoiceControl,
+} from "./useVoiceControl";
 import type {
   CompletedSessionData,
   EyeTestResult,
@@ -119,6 +124,10 @@ export function TestSession({
   const [pauseReason, setPauseReason] = useState<PauseReason>(null);
   const [leftResult, setLeftResult] = useState<EyeTestResult | null>(null);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [voiceMuted, setVoiceMuted] = useState(false);
+  const [highlightedAction, setHighlightedAction] = useState<
+    Orientation | "skip" | null
+  >(null);
   const [remoteSessionId, setRemoteSessionId] = useState<string | null>(
     calibration.remoteSessionId
   );
@@ -129,9 +138,21 @@ export function TestSession({
   const trialStartedAtRef = useRef<number>(0);
   const blankTimerRef = useRef<number | null>(null);
   const resumeTimerRef = useRef<number | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
   const noFaceSinceRef = useRef<number | null>(null);
   const prevPauseRef = useRef<PauseReason>(null);
   const complianceRef = useRef<ComplianceAccumulator>(emptyAccumulator());
+
+  const flashActionButton = useCallback((action: Orientation | "skip") => {
+    setHighlightedAction(action);
+    if (highlightTimerRef.current) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedAction(null);
+      highlightTimerRef.current = null;
+    }, 220);
+  }, []);
 
   const activeEye: TestedEye =
     stage === "prep-left" || stage === "test-left" ? "left" : "right";
@@ -258,6 +279,7 @@ export function TestSession({
     return () => {
       if (blankTimerRef.current) window.clearTimeout(blankTimerRef.current);
       if (resumeTimerRef.current) window.clearTimeout(resumeTimerRef.current);
+      if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current);
     };
   }, []);
 
@@ -362,13 +384,17 @@ export function TestSession({
     ]
   );
 
-  // Hands-free Web Speech voice control
+  // Hands-free Web Speech voice control (W / M / E / 3, Up/Down/Left/Right, Skip)
   const voice = useVoiceControl({
     enabled: isTesting && voiceEnabled,
     onCommand: (cmd) => {
       if (cmd.kind === "skip") {
+        flashActionButton("skip");
+        playVoiceConfirmationBeep("skip", voiceMuted);
         submitTrial(null, true);
       } else {
+        flashActionButton(cmd.orientation);
+        playVoiceConfirmationBeep("orientation", voiceMuted);
         submitTrial(cmd.orientation, false);
       }
     },
@@ -510,26 +536,71 @@ export function TestSession({
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Voice Control toggle */}
-          {isTesting && voice.supported && (
-            <button
-              type="button"
-              onClick={() => setVoiceEnabled((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
-                voice.listening
-                  ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              {voice.listening ? (
-                <Mic className="h-3.5 w-3.5 animate-pulse text-emerald-600" />
-              ) : (
-                <MicOff className="h-3.5 w-3.5" />
+          {/* Voice Control toggle + mute button */}
+          {isTesting && (
+            <>
+              <button
+                type="button"
+                disabled={!voice.supported}
+                onClick={() => {
+                  if (!voiceEnabled) {
+                    setVoiceEnabled(true);
+                  } else if (voice.status === "permission-denied") {
+                    voice.retryStart();
+                  } else {
+                    setVoiceEnabled(false);
+                  }
+                }}
+                title={
+                  !voice.supported
+                    ? "Speech recognition unavailable in this browser"
+                    : voice.status === "permission-denied"
+                      ? "Tap to retry microphone access"
+                      : undefined
+                }
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  voice.status === "listening"
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                    : voice.status === "starting"
+                      ? "border-teal-300 bg-teal-50 text-teal-800"
+                      : voice.status === "permission-denied"
+                        ? "border-amber-300 bg-amber-50 text-amber-900"
+                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {voice.status === "listening" ? (
+                  <Mic className="h-3.5 w-3.5 animate-pulse text-emerald-600" />
+                ) : (
+                  <MicOff className="h-3.5 w-3.5" />
+                )}
+                <span className="hidden sm:inline">
+                  {!voice.supported
+                    ? "No Voice"
+                    : voice.status === "listening"
+                      ? "Voice On"
+                      : voice.status === "starting"
+                        ? "Starting…"
+                        : voice.status === "permission-denied"
+                          ? "Enable Mic"
+                          : "Enable Mic"}
+                </span>
+              </button>
+
+              {voiceEnabled && voice.supported && (
+                <button
+                  type="button"
+                  onClick={() => setVoiceMuted((m) => !m)}
+                  aria-label={voiceMuted ? "Unmute voice beep" : "Mute voice beep"}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50"
+                >
+                  {voiceMuted ? (
+                    <VolumeX className="h-3.5 w-3.5 text-slate-400" />
+                  ) : (
+                    <Volume2 className="h-3.5 w-3.5 text-teal-700" />
+                  )}
+                </button>
               )}
-              <span className="hidden sm:inline">
-                {voice.listening ? "Voice On" : "Voice"}
-              </span>
-            </button>
+            </>
           )}
 
           {/* Phone Remote pill */}
@@ -670,12 +741,6 @@ export function TestSession({
                   </span>
                 </div>
               )}
-              {voice.listening && voice.lastHeard && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
-                  <Mic className="h-3 w-3 text-emerald-600" />
-                  Heard: &ldquo;{voice.lastHeard}&rdquo;
-                </span>
-              )}
               {voice.errorMessage && (
                 <span className="rounded-full bg-amber-50 px-3 py-1 text-xs text-amber-800">
                   {voice.errorMessage}
@@ -695,16 +760,18 @@ export function TestSession({
             </div>
 
             {/* Controls + simple voice tip */}
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               <OrientationPad
                 disabled={blankMask}
                 onRespond={(dir) => submitTrial(dir, false)}
                 onSkip={() => submitTrial(null, true)}
+                highlightedAction={highlightedAction}
+                heardBadge={voice.heardFeedback}
               />
               {voice.listening && (
                 <p className="text-center text-[11px] text-emerald-700">
-                  Say &ldquo;Up&rdquo;, &ldquo;Down&rdquo;, &ldquo;Left&rdquo;,
-                  &ldquo;Right&rdquo;, or &ldquo;Skip&rdquo;
+                  Mic live — say &ldquo;W&rdquo;, &ldquo;M&rdquo;, &ldquo;E&rdquo;,
+                  &ldquo;3&rdquo;, or &ldquo;Skip&rdquo;
                 </p>
               )}
             </div>

@@ -32,6 +32,31 @@ function createSeededRng(seed: number): () => number {
   };
 }
 
+function wrapCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+
+  const lines: string[] = [];
+  let current = words[0] ?? "";
+
+  for (let i = 1; i < words.length; i++) {
+    const word = words[i] ?? "";
+    const candidate = `${current} ${word}`;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  lines.push(current);
+  return lines;
+}
+
 function drawRoundedRectPath(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -326,13 +351,26 @@ export function renderCertificateToCanvas(
   ctx.fillText(pillText, width / 2, pillY + pillH / 2);
   ctx.textBaseline = "alphabetic";
 
-  // Tagline
-  ctx.font = `500 ${isStory ? 26 : 20}px ${fontStack}`;
+  // Tagline with generous horizontal padding (>= 88 px each side on 1080 px canvas)
+  const taglineFontSize = isStory ? 25 : 20;
+  const taglineLineHeight = isStory ? 36 : 28;
+  const taglineSideInset = isStory ? 104 : 88;
+  const taglineMaxW = width - taglineSideInset * 2;
+  ctx.font = `500 ${taglineFontSize}px ${fontStack}`;
   ctx.fillStyle = "rgba(203, 213, 225, 0.9)";
-  ctx.fillText(data.tier.tagline, width / 2, pillY + pillH + (isStory ? 54 : 38));
+  const taglineLines = wrapCanvasText(ctx, data.tier.tagline, taglineMaxW);
+  const taglineStartY = pillY + pillH + (isStory ? 50 : 38);
+  taglineLines.forEach((line, idx) => {
+    ctx.fillText(line, width / 2, taglineStartY + idx * taglineLineHeight);
+  });
+  const taglineBottomY =
+    taglineStartY + Math.max(0, taglineLines.length - 1) * taglineLineHeight;
 
   // 10. Glassmorphic Side-by-Side OD & OS Power Blocks
-  const blockY = isStory ? 790 : 510;
+  const blockY = Math.max(
+    isStory ? 790 : 510,
+    taglineBottomY + (isStory ? 54 : 34)
+  );
   const gap = 28;
   const sidePad = isStory ? 96 : 86;
   const blockW = (width - sidePad * 2 - gap) / 2;

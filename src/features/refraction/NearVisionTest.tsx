@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, BookOpen, X } from "lucide-react";
+import { ArrowRight, BookOpen, Mic, MicOff, Volume2, VolumeX, X } from "lucide-react";
 import { TumblingE } from "@/components/TumblingE";
 import type { NearVisionResult } from "@/lib/clinical/diopterEstimator";
 import {
@@ -18,6 +18,10 @@ import {
 } from "@/lib/psychophysics/quest";
 import type { CalibrationData } from "@/features/calibration/types";
 import { OrientationPad } from "@/features/test-session/OrientationPad";
+import {
+  playVoiceConfirmationBeep,
+  useVoiceControl,
+} from "@/features/test-session/useVoiceControl";
 
 interface NearVisionTestProps {
   calibration: CalibrationData;
@@ -39,9 +43,26 @@ export function NearVisionTest({
   const [currentLogMar, setCurrentLogMar] = useState(0.35);
   const [orientation, setOrientation] = useState<Orientation>("right");
   const [dimmed, setDimmed] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [voiceMuted, setVoiceMuted] = useState(false);
+  const [highlightedAction, setHighlightedAction] = useState<
+    Orientation | "skip" | null
+  >(null);
 
   const historyRef = useRef<Array<{ logMar: number; correct: boolean }>>([]);
   const transitionRef = useRef<number | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  const flashActionButton = useCallback((action: Orientation | "skip") => {
+    setHighlightedAction(action);
+    if (highlightTimerRef.current) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedAction(null);
+      highlightTimerRef.current = null;
+    }, 220);
+  }, []);
 
   const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
   const minNearLogMar = Math.max(
@@ -141,9 +162,25 @@ export function NearVisionTest({
     return () => window.removeEventListener("keydown", onKey);
   }, [started, submitTrial]);
 
+  const voice = useVoiceControl({
+    enabled: started && voiceEnabled,
+    onCommand: (cmd) => {
+      if (cmd.kind === "skip") {
+        flashActionButton("skip");
+        playVoiceConfirmationBeep("skip", voiceMuted);
+        submitTrial(null, true);
+      } else {
+        flashActionButton(cmd.orientation);
+        playVoiceConfirmationBeep("orientation", voiceMuted);
+        submitTrial(cmd.orientation, false);
+      }
+    },
+  });
+
   useEffect(() => {
     return () => {
       if (transitionRef.current) window.clearTimeout(transitionRef.current);
+      if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current);
     };
   }, []);
 
@@ -167,14 +204,67 @@ export function NearVisionTest({
           <BookOpen className="h-3.5 w-3.5 text-teal-300" />
           Near Reading Check (40 cm)
         </span>
-        <button
-          type="button"
-          onClick={onSkipStage}
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
-        >
-          <X className="h-3.5 w-3.5" />
-          Skip
-        </button>
+        <div className="flex items-center gap-2">
+          {started && (
+            <>
+              <button
+                type="button"
+                disabled={!voice.supported}
+                onClick={() => {
+                  if (!voiceEnabled) setVoiceEnabled(true);
+                  else if (voice.status === "permission-denied") voice.retryStart();
+                  else setVoiceEnabled(false);
+                }}
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
+                  voice.status === "listening"
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                    : voice.status === "starting"
+                      ? "border-teal-300 bg-teal-50 text-teal-800"
+                      : voice.status === "permission-denied"
+                        ? "border-amber-300 bg-amber-50 text-amber-900"
+                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {voice.status === "listening" ? (
+                  <Mic className="h-3 w-3 animate-pulse text-emerald-600" />
+                ) : (
+                  <MicOff className="h-3 w-3" />
+                )}
+                <span className="hidden sm:inline">
+                  {!voice.supported
+                    ? "No Voice"
+                    : voice.status === "listening"
+                      ? "Voice On"
+                      : voice.status === "starting"
+                        ? "Starting…"
+                        : "Enable Mic"}
+                </span>
+              </button>
+              {voiceEnabled && voice.supported && (
+                <button
+                  type="button"
+                  onClick={() => setVoiceMuted((m) => !m)}
+                  aria-label={voiceMuted ? "Unmute voice beep" : "Mute voice beep"}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                >
+                  {voiceMuted ? (
+                    <VolumeX className="h-3.5 w-3.5 text-slate-400" />
+                  ) : (
+                    <Volume2 className="h-3.5 w-3.5 text-teal-700" />
+                  )}
+                </button>
+              )}
+            </>
+          )}
+          <button
+            type="button"
+            onClick={onSkipStage}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+          >
+            <X className="h-3.5 w-3.5" />
+            Skip
+          </button>
+        </div>
       </div>
 
       <main className="flex flex-1 flex-col items-center justify-center bg-white px-4 py-6">
@@ -231,6 +321,8 @@ export function NearVisionTest({
               disabled={dimmed}
               onRespond={(dir) => submitTrial(dir, false)}
               onSkip={() => submitTrial(null, true)}
+              highlightedAction={highlightedAction}
+              heardBadge={voice.heardFeedback}
             />
           </div>
         )}

@@ -1,0 +1,32 @@
+{
+  "name": "OptiAI — AI Vision Screening",
+  "short_name": "OptiAI",
+  "description": "Precision browser-based AI eyesight screening with calibrated physical optics, client-side MediaPipe distance tracking, and a Bayesian QUEST engine.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#040714",
+  "theme_color": "#0B132B",
+  "categories": ["health", "medical", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
