@@ -23,6 +23,7 @@ import {
   type Orientation,
 } from "@/lib/psychophysics/quest";
 import type { CalibrationData } from "@/features/calibration/types";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { useRemoteController } from "@/features/remote/useRemoteController";
 import type { RemoteStageState } from "@/features/remote/types";
 import { OrientationPad } from "@/features/test-session/OrientationPad";
@@ -50,6 +51,7 @@ export function ContrastTest({
   onComplete,
   onSkipStage,
 }: ContrastTestProps) {
+  const { lang, t } = useLanguage();
   const [started, setStarted] = useState(false);
   const [orientation, setOrientation] = useState<Orientation>("right");
   const [contrastPercent, setContrastPercent] = useState(40);
@@ -126,6 +128,7 @@ export function ContrastTest({
   const voice = useVoiceControl({
     canListen: started,
     stage: "contrast",
+    lang,
     trialKey: trialCount,
     onCommand: (cmd) => {
       if (cmd.kind === "skip") {
@@ -154,17 +157,19 @@ export function ContrastTest({
       started
         ? {
             stage: "contrast",
-            title: "Contrast Sensitivity",
-            instruction: "Match the open side of the faint grey E",
+            title: t.contrast.badge,
+            instruction: t.test.remoteAcuityInst,
             progress: `Step ${trialCount + 1} / ~10`,
+            lang,
           }
         : {
             stage: "intermission",
-            title: "Contrast Check",
-            instruction: "Keep both eyes open and tap Start Contrast Check",
-            ctaLabel: "Start Contrast Check",
+            title: t.contrast.badge,
+            instruction: t.contrast.desc,
+            ctaLabel: t.contrast.remoteStartCta,
+            lang,
           },
-    [started, trialCount]
+    [started, trialCount, lang, t]
   );
 
   const { phoneConnected: remotePhoneConnected } = useRemoteController({
@@ -314,15 +319,13 @@ export function ContrastTest({
               <SunMedium className="h-8 w-8" />
             </div>
             <p className="mt-5 text-xs font-semibold uppercase tracking-widest text-teal-700">
-              Quick Check · ~45 seconds
+              {t.contrast.eyebrow}
             </p>
             <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
-              Low-Light &amp; Contrast Check
+              {t.contrast.title}
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-slate-600">
-              Keep <strong>both eyes open</strong>. We&apos;ll show a large letter{" "}
-              <strong>E</strong> that gradually fades into lighter grey. This helps
-              spot glare or night-vision sensitivity issues.
+              {t.contrast.desc}
             </p>
             <div className="mt-7 flex flex-col items-center gap-3">
               <button
@@ -330,7 +333,7 @@ export function ContrastTest({
                 onClick={handleStart}
                 className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-teal-800"
               >
-                <span>Start Contrast Check</span>
+                <span>{t.contrast.startBtn}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
               <button
@@ -338,7 +341,7 @@ export function ContrastTest({
                 onClick={onSkipStage}
                 className="text-xs font-medium text-slate-500 hover:text-slate-800"
               >
-                Skip to next step
+                {t.contrast.skipNext}
               </button>
             </div>
           </div>

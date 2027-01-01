@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, EyeOff, Mic } from "lucide-react";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import type { Orientation } from "@/lib/psychophysics/quest";
 import { ORIENTATION_META } from "./voiceParser";
 import type { HeardFeedback } from "./useVoiceControl";
@@ -20,6 +21,7 @@ export function OrientationPad({
   highlightedAction = null,
   heardBadge = null,
 }: OrientationPadProps) {
+  const { t } = useLanguage();
   const getDirBtnClass = (dir: Orientation) => {
     const isActive = highlightedAction === dir;
     return [
@@ -61,14 +63,13 @@ export function OrientationPad({
         >
           <Mic className="h-3.5 w-3.5 text-emerald-600" />
           <span>
-            Heard &ldquo;{heardBadge.raw}&rdquo; → Clicking{" "}
+            {t.test.heardPrefix} &ldquo;{heardBadge.raw}&rdquo; → {t.test.clickingPrefix}{" "}
             <strong className="font-bold">{heardBadge.targetLabel}</strong>
           </span>
         </div>
       ) : (
         <p className="text-center text-xs font-medium text-slate-500">
-          Say <strong className="font-semibold text-slate-700">W, M, E, 3</strong>{" "}
-          — or Up, Down, Left, Right
+          {t.test.padHint}
         </p>
       )}
 
@@ -127,7 +128,7 @@ export function OrientationPad({
         }`}
       >
         <EyeOff className="h-3.5 w-3.5" />
-        <span>Can&apos;t See / Skip (Space)</span>
+        <span>{t.test.skipBtn}</span>
       </button>
     </div>
   );

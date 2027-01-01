@@ -22,6 +22,8 @@ import {
   Wifi,
   WifiOff,
 } from "lucide-react";
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { RemoteMessage } from "@/features/remote/sessionBus";
 import {
@@ -42,6 +44,7 @@ import { ORIENTATION_META } from "@/features/test-session/voiceParser";
 type HighlightKey = Orientation | "skip" | "continue" | "red" | "green" | "equal" | "astig_equal" | null;
 
 function RemoteControllerInner() {
+  const { lang, setLang, t } = useLanguage();
   const searchParams = useSearchParams();
   const sessionId = (searchParams.get("session") ?? "").toUpperCase();
 
@@ -133,6 +136,7 @@ function RemoteControllerInner() {
       };
       const clean = sanitizeRemoteStageState(p.stageState);
       if (clean) {
+        if (clean.lang) setLang(clean.lang);
         setStageState(clean);
       } else if (p.label || p.prompt) {
         setStageState((prev) => ({
@@ -221,17 +225,18 @@ function RemoteControllerInner() {
       }
       if (source) source.close();
     };
-  }, [sessionId]);
+  }, [sessionId, setLang]);
 
   const voiceAllowed =
     Boolean(sessionId) &&
     stageState.stage !== "waiting" &&
     stageState.stage !== "complete";
 
-  // Stage-aware mobile Voice Mode (W/M/E/3, Start/Continue, Red/Green/Equal, All Sharp)
+  // Stage-aware mobile Voice Mode (EN + Telugu + W/M/E/3, Start, Red/Green/Equal, All Sharp)
   const voice = useVoiceControl({
     canListen: voiceAllowed,
     stage: stageState.stage,
+    lang,
     trialKey: `${stageState.stage}:${stageState.progress ?? ""}`,
     onStageCommand: (cmd) => {
       if (cmd.kind === "skip") {
@@ -262,10 +267,9 @@ function RemoteControllerInner() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-6 text-center text-white">
         <Eye className="h-10 w-10 text-teal-400" />
-        <h1 className="mt-4 text-xl font-semibold">OptiAI Mobile Remote</h1>
+        <h1 className="mt-4 text-xl font-semibold">{t.remote.unpairedTitle}</h1>
         <p className="mt-2 max-w-xs text-sm text-slate-400">
-          Scan the QR code from your computer screen to link this phone as a
-          wireless vision-test controller.
+          {t.remote.unpairedDesc}
         </p>
       </div>
     );
@@ -334,34 +338,39 @@ function RemoteControllerInner() {
             <Eye className="h-4 w-4" />
           </span>
           <div>
-            <div className="text-sm font-semibold leading-tight">OptiAI Remote</div>
+            <div className="text-sm font-semibold leading-tight">{t.remote.appTitle}</div>
             <div className="font-mono text-[11px] text-slate-400">{sessionId}</div>
           </div>
         </div>
 
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold ${
-            connected
-              ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40"
-              : "bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40"
-          }`}
-        >
-          {connected ? (
-            <>
-              {transport === "supabase" ? (
-                <Globe className="h-3.5 w-3.5" />
-              ) : (
-                <Wifi className="h-3.5 w-3.5" />
-              )}
-              {transport === "supabase" ? "Realtime Live" : "SSE Live"}
-            </>
-          ) : (
-            <>
-              <WifiOff className="h-3.5 w-3.5" />
-              Connecting
-            </>
-          )}
-        </span>
+        <div className="flex items-center gap-2">
+          <LanguageToggle variant="dark" />
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+              connected
+                ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40"
+                : "bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40"
+            }`}
+          >
+            {connected ? (
+              <>
+                {transport === "supabase" ? (
+                  <Globe className="h-3.5 w-3.5" />
+                ) : (
+                  <Wifi className="h-3.5 w-3.5" />
+                )}
+                <span className="hidden sm:inline">
+                  {transport === "supabase" ? t.remote.realtimeLive : t.remote.sseLive}
+                </span>
+              </>
+            ) : (
+              <>
+                <WifiOff className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{t.remote.connecting}</span>
+              </>
+            )}
+          </span>
+        </div>
       </div>
 
       {/* Stage banner + Voice Mode control bar */}
@@ -418,16 +427,16 @@ function RemoteControllerInner() {
                 )}
                 <span>
                   {!voice.supported
-                    ? "Voice Unsupported"
+                    ? t.remote.voiceUnsupported
                     : voice.status === "listening"
-                      ? "Voice Mode On"
+                      ? t.remote.voiceOnLabel
                       : voice.status === "starting"
-                        ? "Starting Mic…"
+                        ? t.test.startingMic
                         : voice.status === "permission-denied" ||
                             voice.status === "unsupported-engine" ||
                             voice.status === "error"
-                          ? "Voice Unavailable — Try Again"
-                          : "Voice Mode (W / M / E / 3)"}
+                          ? t.remote.voiceUnavailable
+                          : t.remote.voiceModeLabel}
                 </span>
               </button>
 
@@ -503,8 +512,7 @@ function RemoteControllerInner() {
               <Eye className="h-8 w-8 animate-pulse" />
             </div>
             <p className="text-sm text-slate-300">
-              Ready when you are — your controls will automatically switch as
-              each step starts on your screen.
+              {t.remote.waitingDesc}
             </p>
             <button
               type="button"
@@ -512,7 +520,7 @@ function RemoteControllerInner() {
               className="inline-flex items-center gap-2 rounded-2xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:border-teal-500"
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              Sync Current Stage
+              {t.remote.syncStage}
             </button>
           </div>
         )}
@@ -605,7 +613,7 @@ function RemoteControllerInner() {
               }`}
             >
               <EyeOff className="h-5 w-5" />
-              <span>Can&apos;t See / Skip</span>
+              <span>{t.remote.cantSeeSkip}</span>
             </button>
           </div>
         )}
@@ -625,7 +633,7 @@ function RemoteControllerInner() {
               }`}
               style={{ backgroundColor: "#E53935" }}
             >
-              Red is Sharper
+              {t.duochrome.redSharper}
             </button>
 
             <button
@@ -641,7 +649,7 @@ function RemoteControllerInner() {
               }`}
             >
               <Equal className="h-5 w-5" />
-              <span>Both Look Equal</span>
+              <span>{t.duochrome.bothEqual}</span>
             </button>
 
             <button
@@ -657,7 +665,7 @@ function RemoteControllerInner() {
               }`}
               style={{ backgroundColor: "#43A047" }}
             >
-              Green is Sharper
+              {t.duochrome.greenSharper}
             </button>
           </div>
         )}
@@ -677,13 +685,13 @@ function RemoteControllerInner() {
               }`}
             >
               <CheckCircle2 className="h-5 w-5" />
-              <span>All Lines Look Equally Sharp</span>
+              <span>{t.astigmatism.allEqual}</span>
             </button>
 
             <div className="space-y-2 rounded-2xl border border-slate-800 bg-slate-900/70 p-3.5">
               <div className="flex items-center justify-center gap-1.5 text-xs font-medium text-slate-400">
                 <Compass className="h-3.5 w-3.5 text-teal-400" />
-                <span>Or tap any darker / sharper meridian lines</span>
+                <span>{t.astigmatism.tapAnglesHint}</span>
               </div>
 
               <div className="grid grid-cols-4 gap-2">
@@ -713,7 +721,7 @@ function RemoteControllerInner() {
                 className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-teal-600 py-3 text-sm font-semibold text-white transition hover:bg-teal-500 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <span>
-                  Confirm Selected Lines
+                  {t.astigmatism.confirmSelected}
                   {selectedAngles.length > 0 ? ` (${selectedAngles.length})` : ""}
                 </span>
                 <ArrowRight className="h-4 w-4" />
@@ -727,10 +735,9 @@ function RemoteControllerInner() {
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40">
               <Sparkles className="h-8 w-8" />
             </div>
-            <h2 className="text-xl font-bold text-white">Screening Complete!</h2>
+            <h2 className="text-xl font-bold text-white">{t.remote.completeTitle}</h2>
             <p className="text-sm leading-relaxed text-slate-300">
-              Head back to your main screen to view your estimated Power Card and
-              collectible Cosmic Vision Certificate.
+              {t.remote.completeDesc}
             </p>
           </div>
         )}
@@ -741,10 +748,14 @@ function RemoteControllerInner() {
         {lastSentLabel ? (
           <span className="inline-flex items-center gap-1.5 text-emerald-300">
             <CheckCircle2 className="h-3.5 w-3.5" />
-            Sent: {lastSentLabel}
+            {t.remote.sentLabel}: {lastSentLabel}
           </span>
         ) : (
-          <span>{stageState.stage === "complete" ? "OptiAI Screening Finished" : "Live synced with host screen"}</span>
+          <span>
+            {stageState.stage === "complete"
+              ? t.remote.completeFooter
+              : t.remote.liveSynced}
+          </span>
         )}
       </div>
     </div>

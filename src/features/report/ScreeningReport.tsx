@@ -4,10 +4,12 @@ import { useState } from "react";
 import {
   AlertTriangle,
   BookOpen,
+  CalendarPlus,
   Camera,
   CheckCircle2,
   Compass,
   Download,
+  FileText,
   Glasses,
   Microscope,
   Printer,
@@ -28,6 +30,12 @@ import {
 } from "@/lib/clinical/diopterEstimator";
 import { buildUnifiedVisionProfile } from "@/lib/clinical/unifiedProfile";
 import { formatLogMar, logMarToSnellen } from "@/lib/optics";
+import {
+  buildGoogleCalendarReminderUrl,
+  downloadEyeCheckReminderIcs,
+} from "@/lib/calendar/reminderIcs";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { downloadClinicalPdf } from "./generateClinicalPdf";
 import { EyeSummaryCard } from "./EyeSummaryCard";
 import { LongitudinalChart } from "./LongitudinalChart";
 import { PsychometricChart } from "./PsychometricChart";
@@ -54,8 +62,11 @@ export function ScreeningReport({
   onClearHistory,
   onStartNewTest,
 }: ScreeningReportProps) {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<"summary" | "clinical">("summary");
   const [showCertificate, setShowCertificate] = useState(autoOpenCertificate);
+  const [reminderSaved, setReminderSaved] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const {
     reliability,
     assessment,
@@ -163,6 +174,23 @@ export function ScreeningReport({
     URL.revokeObjectURL(url);
   };
 
+  const handleDownloadClinicalPdf = () => {
+    setDownloadingPdf(true);
+    try {
+      downloadClinicalPdf(session, { estLeft, estRight });
+    } finally {
+      window.setTimeout(() => setDownloadingPdf(false), 300);
+    }
+  };
+
+  const handleDownloadIcs = () => {
+    downloadEyeCheckReminderIcs(session);
+    setReminderSaved(true);
+    window.setTimeout(() => setReminderSaved(false), 3200);
+  };
+
+  const googleCalendarUrl = buildGoogleCalendarReminderUrl(session);
+
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-12">
       {/* Header & actions */}
@@ -170,25 +198,25 @@ export function ScreeningReport({
         <div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
             <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-0.5 font-semibold text-teal-800">
-              Power Screening Estimate
+              {t.report.badge}
             </span>
             <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
               {session.telemetryMode === "webcam" ? (
                 <>
                   <Camera className="h-3 w-3 text-emerald-600" />
-                  Camera-Verified
+                  {t.report.cameraVerified}
                 </>
               ) : (
                 <>
                   <Ruler className="h-3 w-3 text-slate-500" />
-                  Manual Distance ({session.targetDistanceCm} cm)
+                  {t.report.manualDistance} ({session.targetDistanceCm} cm)
                 </>
               )}
             </span>
             <span>{new Date(session.createdAt).toLocaleString()}</span>
           </div>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-            Estimated Eyesight Power &amp; Summary
+            {t.report.title}
           </h1>
         </div>
 
@@ -199,7 +227,16 @@ export function ScreeningReport({
             className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 px-3.5 py-2 text-xs font-semibold text-cyan-200 shadow-sm ring-1 ring-cyan-400/40 transition hover:brightness-115"
           >
             <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
-            Share Cosmic Card
+            {t.report.shareCosmic}
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadClinicalPdf}
+            disabled={downloadingPdf}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-teal-300 bg-teal-50 px-3.5 py-2 text-xs font-semibold text-teal-900 shadow-xs transition hover:bg-teal-100 disabled:opacity-60"
+          >
+            <FileText className="h-3.5 w-3.5 text-teal-700" />
+            {downloadingPdf ? t.report.pdfDownloading : t.report.downloadClinicalPdf}
           </button>
           <button
             type="button"
@@ -207,7 +244,7 @@ export function ScreeningReport({
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <Download className="h-3.5 w-3.5" />
-            Export
+            {t.report.exportJson}
           </button>
           <button
             type="button"
@@ -215,7 +252,7 @@ export function ScreeningReport({
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <Printer className="h-3.5 w-3.5" />
-            Print / PDF
+            {t.report.printPdf}
           </button>
           <button
             type="button"
@@ -223,7 +260,7 @@ export function ScreeningReport({
             className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-teal-800"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            New Check
+            {t.report.newCheck}
           </button>
         </div>
       </div>
@@ -235,11 +272,8 @@ export function ScreeningReport({
       >
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
         <p>
-          <strong className="font-semibold">
-            AI-Estimated Refractive Power (Screening Only) —
-          </strong>{" "}
-          Based on optical defocus modeling. Always confirm final lens power with a
-          licensed optometrist before buying glasses.
+          <strong className="font-semibold">{t.report.disclaimerStrong}</strong>{" "}
+          {t.report.disclaimerBody}
         </p>
       </div>
 
@@ -255,7 +289,7 @@ export function ScreeningReport({
           }`}
         >
           <Glasses className="h-3.5 w-3.5 text-teal-700" />
-          Estimated Power Card
+          {t.report.summaryTab}
         </button>
         <button
           type="button"
@@ -267,8 +301,50 @@ export function ScreeningReport({
           }`}
         >
           <Microscope className="h-3.5 w-3.5 text-teal-700" />
-          Clinical Deep Dive
+          {t.report.clinicalTab}
         </button>
+      </div>
+
+      {/* 3-Month Eye Check Calendar Reminder Card */}
+      <div className="no-print flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-indigo-200/80 bg-gradient-to-r from-indigo-50/80 via-white to-teal-50/60 px-5 py-4">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+            <CalendarPlus className="h-5 w-5" />
+          </span>
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900">
+              {t.report.reminderTitle}
+            </h2>
+            <p className="mt-0.5 max-w-xl text-xs text-slate-600">
+              {t.report.reminderDesc}
+            </p>
+            {reminderSaved && (
+              <p className="mt-1 text-xs font-semibold text-emerald-700">
+                {t.report.reminderSavedNote}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={googleCalendarUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-700 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-800"
+          >
+            <CalendarPlus className="h-3.5 w-3.5" />
+            {t.report.addGoogleCal}
+          </a>
+          <button
+            type="button"
+            onClick={handleDownloadIcs}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            {t.report.downloadIcs}
+          </button>
+        </div>
       </div>
 
       {/* ============ PRESCRIPTION-STYLE POWER SUMMARY (default & print) ============ */}

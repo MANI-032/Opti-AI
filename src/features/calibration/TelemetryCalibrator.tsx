@@ -20,6 +20,7 @@ import {
   SunMedium,
 } from "lucide-react";
 import type { AgeBracket, BlurSymptom } from "@/lib/clinical/diopterEstimator";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import {
   getMinRenderableLogMar,
   getRecommendedDistanceCm,
@@ -92,6 +93,7 @@ export function TelemetryCalibrator({
   onBack,
   onStartTest,
 }: TelemetryCalibratorProps) {
+  const { t } = useLanguage();
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [lockMessage, setLockMessage] = useState<{
     kind: "ok" | "error";
@@ -108,33 +110,33 @@ export function TelemetryCalibrator({
     telemetry.ambientLightStatus === "optimal" ||
     telemetry.ambientLightStatus === "dim";
 
-  // Live face-positioning ring status + 3-word calm cue
+  // Live face-positioning ring status + 3-word calm cue (localized EN / Telugu)
   let ringTone: "neutral" | "amber" | "emerald" = "neutral";
-  let ringCue = "Position your face";
+  let ringCue = t.calibration.cuePosition;
   if (telemetry.status === "ready") {
     if (!telemetry.faceDetected || telemetry.distanceCm === null) {
       ringTone = "amber";
-      ringCue = "Center your face";
+      ringCue = t.calibration.cueCenter;
     } else if (telemetry.isSquinting) {
       ringTone = "amber";
-      ringCue = "Relax your eyes";
+      ringCue = t.calibration.cueRelaxEyes;
     } else if (telemetry.distanceCm < minAllowedCm) {
       const diff = Math.max(1, Math.round(targetDistanceCm - telemetry.distanceCm));
       ringTone = "amber";
-      ringCue = `Move ${diff} cm back`;
+      ringCue = `${t.calibration.cueMoveBackPrefix}${diff}${t.calibration.cueMoveBackSuffix}`;
     } else if (telemetry.distanceCm > maxAllowedCm) {
       const diff = Math.max(1, Math.round(telemetry.distanceCm - targetDistanceCm));
       ringTone = "amber";
-      ringCue = `Move ${diff} cm closer`;
+      ringCue = `${t.calibration.cueMoveCloserPrefix}${diff}${t.calibration.cueMoveCloserSuffix}`;
     } else if (telemetry.ambientLightStatus === "dark") {
       ringTone = "amber";
-      ringCue = "Add room light";
+      ringCue = t.calibration.cueAddLight;
     } else if (telemetry.ambientLightStatus === "glare") {
       ringTone = "amber";
-      ringCue = "Reduce bright glare";
+      ringCue = t.calibration.cueReduceGlare;
     } else {
       ringTone = "emerald";
-      ringCue = "Perfect — hold steady";
+      ringCue = t.calibration.cuePerfect;
     }
   }
 
@@ -616,7 +618,7 @@ export function TelemetryCalibrator({
           className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back
+          {t.calibration.back}
         </button>
 
         <button
@@ -625,7 +627,7 @@ export function TelemetryCalibrator({
           onClick={onStartTest}
           className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-45"
         >
-          <span>Start Vision Check</span>
+          <span>{t.calibration.startVisionCheck}</span>
           <ArrowRight className="h-4 w-4" />
         </button>
       </div>

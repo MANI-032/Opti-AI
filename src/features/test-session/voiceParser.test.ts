@@ -134,4 +134,71 @@ describe("voice command parser", () => {
     });
     expect(parseVoiceAlternatives(["W"], "complete")).toBeNull();
   });
+
+  it("parses Telugu script and transliterated voice commands alongside English W/M/E/3", () => {
+    expect(parseVoiceAlternatives(["పైకి"], "acuity")).toMatchObject({
+      kind: "orientation",
+      orientation: "up",
+    });
+    expect(parseVoiceAlternatives(["paiki"], "acuity")).toMatchObject({
+      kind: "orientation",
+      orientation: "up",
+    });
+    expect(parseVoiceAlternatives(["కిందికి"], "acuity")).toMatchObject({
+      kind: "orientation",
+      orientation: "down",
+    });
+    expect(parseVoiceAlternatives(["kinda"], "acuity")).toMatchObject({
+      kind: "orientation",
+      orientation: "down",
+    });
+    expect(parseVoiceAlternatives(["ఎడమ"], "acuity")).toMatchObject({
+      kind: "orientation",
+      orientation: "left",
+    });
+    expect(parseVoiceAlternatives(["yedama"], "acuity")).toMatchObject({
+      kind: "orientation",
+      orientation: "left",
+    });
+    expect(parseVoiceAlternatives(["కుడి"], "acuity")).toMatchObject({
+      kind: "orientation",
+      orientation: "right",
+    });
+    expect(parseVoiceAlternatives(["kudi"], "acuity")).toMatchObject({
+      kind: "orientation",
+      orientation: "right",
+    });
+    // Telugu skip priority over homophones
+    expect(parseVoiceAlternatives(["see", "కనిపించడం లేదు"], "acuity")).toMatchObject({
+      kind: "skip",
+    });
+    expect(parseVoiceAlternatives(["తెలియదు"], "acuity")).toMatchObject({
+      kind: "skip",
+    });
+    // Telugu stage-aware commands
+    expect(parseVoiceAlternatives(["ప్రారంభించు"], "intermission")).toMatchObject({
+      kind: "action",
+      value: "continue",
+    });
+    expect(parseVoiceAlternatives(["ఎరుపు"], "duochrome")).toMatchObject({
+      kind: "duochrome",
+      value: "red",
+    });
+    expect(parseVoiceAlternatives(["ఆకుపచ్చ"], "duochrome")).toMatchObject({
+      kind: "duochrome",
+      value: "green",
+    });
+    expect(parseVoiceAlternatives(["సమానం"], "duochrome")).toMatchObject({
+      kind: "duochrome",
+      value: "equal",
+    });
+    expect(parseVoiceAlternatives(["అన్నీ సమానం"], "astigmatism")).toMatchObject({
+      kind: "astigmatism_equal",
+    });
+    // English W/M/E/3 still coexist cleanly
+    expect(parseVoiceAlternatives(["W", "పైకి"], "acuity")).toMatchObject({
+      kind: "orientation",
+      orientation: "up",
+    });
+  });
 });

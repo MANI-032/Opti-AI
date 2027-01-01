@@ -83,6 +83,8 @@ export interface UseVoiceControlOptions {
   canListen?: boolean;
   /** Active screening stage so voice adapts to intermission / duochrome / astigmatism / acuity. */
   stage?: VoiceStage;
+  /** UI language ("en" or "te"): uses "te-IN" in Telugu mode while keeping English W/M/E/3. */
+  lang?: "en" | "te";
   /** Changing this key (e.g. trial counter or stage change) resets per-trial debounce cleanly. */
   trialKey?: string | number;
   /** Callback for directional/skip commands (acuity, contrast, near). */
@@ -166,6 +168,7 @@ export function playVoiceConfirmationBeep(
 export function useVoiceControl({
   canListen = true,
   stage = "acuity",
+  lang = "en",
   trialKey,
   onCommand,
   onStageCommand,
@@ -180,6 +183,7 @@ export function useVoiceControl({
   const onCommandRef = useRef(onCommand);
   const onStageCommandRef = useRef(onStageCommand);
   const stageRef = useRef<VoiceStage>(stage);
+  const langRef = useRef<"en" | "te">(lang);
   const canListenRef = useRef(canListen);
   const activeRef = useRef(false);
   const retryStateRef = useRef<VoiceRetryState>(createVoiceRetryState());
@@ -203,6 +207,10 @@ export function useVoiceControl({
   useEffect(() => {
     stageRef.current = stage;
   }, [stage]);
+
+  useEffect(() => {
+    langRef.current = lang;
+  }, [lang]);
 
   useEffect(() => {
     canListenRef.current = canListen;
@@ -280,9 +288,11 @@ export function useVoiceControl({
     recognition.interimResults = true;
     recognition.maxAlternatives = 5;
     recognition.lang =
-      typeof navigator !== "undefined" && navigator.language
-        ? navigator.language
-        : "en-IN";
+      langRef.current === "te"
+        ? "te-IN"
+        : typeof navigator !== "undefined" && navigator.language
+          ? navigator.language
+          : "en-IN";
 
     recognition.onstart = () => {
       if (recognitionRef.current !== recognition || !activeRef.current) return;

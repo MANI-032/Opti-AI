@@ -10,6 +10,7 @@ import {
   saveFocalCalibration,
 } from "@/lib/storage/history";
 import { generateRemoteSessionId } from "@/features/remote/sessionBus";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { RemotePairingModal } from "@/features/remote/RemotePairingModal";
 import { useRemoteController } from "@/features/remote/useRemoteController";
 import { CardCalibrator } from "./CardCalibrator";
@@ -34,6 +35,7 @@ export function CalibrationStudio({
   onBackHome,
   onComplete,
 }: CalibrationStudioProps) {
+  const { t } = useLanguage();
   const [step, setStep] = useState<1 | 2>(1);
   const [screenCal, setScreenCal] = useState<ScreenCalibration | null>(() =>
     loadScreenCalibration()
@@ -127,11 +129,11 @@ export function CalibrationStudio({
     <div className="mx-auto max-w-5xl space-y-5">
       {/* Clean 3-step visual progress bar */}
       <div className="flex items-center justify-center gap-2 sm:gap-3">
-        <StepPill index={1} label="Screen Size" active={step === 1} done={step > 1} />
+        <StepPill index={1} label={t.calibration.step1} active={step === 1} done={step > 1} />
         <div className={`h-px w-8 sm:w-14 ${step > 1 ? "bg-teal-600" : "bg-slate-200"}`} />
-        <StepPill index={2} label="Camera & Distance" active={step === 2} done={false} />
+        <StepPill index={2} label={t.calibration.step2} active={step === 2} done={false} />
         <div className="h-px w-8 bg-slate-200 sm:w-14" />
-        <StepPill index={3} label="Vision Check" active={false} done={false} />
+        <StepPill index={3} label={t.calibration.step3} active={false} done={false} />
       </div>
 
       <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">

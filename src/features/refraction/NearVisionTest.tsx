@@ -17,6 +17,7 @@ import {
   type Orientation,
 } from "@/lib/psychophysics/quest";
 import type { CalibrationData } from "@/features/calibration/types";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { useRemoteController } from "@/features/remote/useRemoteController";
 import type { RemoteStageState } from "@/features/remote/types";
 import { OrientationPad } from "@/features/test-session/OrientationPad";
@@ -40,6 +41,7 @@ export function NearVisionTest({
   onComplete,
   onSkipStage,
 }: NearVisionTestProps) {
+  const { lang, t } = useLanguage();
   const [started, setStarted] = useState(false);
   const [trialIndex, setTrialIndex] = useState(0);
   const [currentLogMar, setCurrentLogMar] = useState(0.35);
@@ -166,6 +168,7 @@ export function NearVisionTest({
   const voice = useVoiceControl({
     canListen: started,
     stage: "near",
+    lang,
     trialKey: trialIndex,
     onCommand: (cmd) => {
       if (cmd.kind === "skip") {
@@ -194,17 +197,19 @@ export function NearVisionTest({
       started
         ? {
             stage: "near",
-            title: "Near Reading (40 cm)",
-            instruction: "Match the open side of the E — say W, M, E, 3",
-            progress: `Shape ${trialIndex + 1} / ${NEAR_TRIALS}`,
+            title: t.near.badge,
+            instruction: t.test.remoteAcuityInst,
+            progress: `${t.near.shapePrefix} ${trialIndex + 1} / ${NEAR_TRIALS}`,
+            lang,
           }
         : {
             stage: "intermission",
-            title: "Near Reading Check (40 cm)",
-            instruction: "Hold ~40 cm away with both eyes open, then tap Start",
-            ctaLabel: "Start Near Check (40 cm)",
+            title: t.near.badge,
+            instruction: t.near.desc,
+            ctaLabel: t.near.remoteStartCta,
+            lang,
           },
-    [started, trialIndex]
+    [started, trialIndex, lang, t]
   );
 
   useRemoteController({
@@ -322,15 +327,13 @@ export function NearVisionTest({
               <BookOpen className="h-8 w-8" />
             </div>
             <p className="mt-5 text-xs font-semibold uppercase tracking-widest text-teal-700">
-              Detects Plus (+) &amp; Reading Power · ~25 seconds
+              {t.near.eyebrow}
             </p>
             <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
-              Quick Near Vision Check
+              {t.near.title}
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-slate-600">
-              Keep <strong>both eyes open</strong> and hold your head comfortably at{" "}
-              <strong className="text-slate-900">40 cm (~16 inches / forearm length)</strong>{" "}
-              from the screen — just like reading a book or phone.
+              {t.near.desc}
             </p>
             <div className="mt-7 flex flex-col items-center gap-3">
               <button
@@ -338,7 +341,7 @@ export function NearVisionTest({
                 onClick={handleStart}
                 className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-teal-800"
               >
-                <span>Start Near Check (6 quick shapes)</span>
+                <span>{t.near.startBtn}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
               <button
@@ -346,7 +349,7 @@ export function NearVisionTest({
                 onClick={onSkipStage}
                 className="text-xs font-medium text-slate-500 hover:text-slate-800"
               >
-                Skip to next step
+                {t.near.skipNext}
               </button>
             </div>
           </div>

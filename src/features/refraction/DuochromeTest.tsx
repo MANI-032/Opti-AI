@@ -6,6 +6,7 @@ import type {
   DuochromeChoice,
   DuochromeResult,
 } from "@/lib/clinical/diopterEstimator";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { useRemoteController } from "@/features/remote/useRemoteController";
 import type { RemoteStageState } from "@/features/remote/types";
 
@@ -38,6 +39,7 @@ export function DuochromeTest({
   onComplete,
   onSkipStage,
 }: DuochromeTestProps) {
+  const { lang, t } = useLanguage();
   const [eye, setEye] = useState<"left" | "right">("left");
   const [leftChoice, setLeftChoice] = useState<DuochromeChoice | null>(null);
 
@@ -60,17 +62,12 @@ export function DuochromeTest({
   const remoteStageState: RemoteStageState = useMemo(
     () => ({
       stage: "duochrome",
-      title:
-        eye === "left"
-          ? "Red–Green Check · Left Eye (1/2)"
-          : "Red–Green Check · Right Eye (2/2)",
-      instruction:
-        eye === "left"
-          ? "Cover your Right Eye — which side looks sharper?"
-          : "Cover your Left Eye — which side looks sharper?",
+      title: `${t.duochrome.badgePrefix} · ${eye === "left" ? t.test.leftEye : t.test.rightEye}`,
+      instruction: t.duochrome.title,
       progress: eye === "left" ? "Eye 1 / 2" : "Eye 2 / 2",
+      lang,
     }),
-    [eye]
+    [eye, lang, t]
   );
 
   useRemoteController({
@@ -110,7 +107,7 @@ export function DuochromeTest({
       <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5 sm:px-6">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white">
           <Eye className="h-3.5 w-3.5 text-teal-300" />
-          Red–Green Balance Check · {eye === "left" ? "Left Eye (1/2)" : "Right Eye (2/2)"}
+          {t.duochrome.badgePrefix} · {eye === "left" ? t.test.leftEye : t.test.rightEye}
         </span>
         <button
           type="button"
@@ -118,24 +115,23 @@ export function DuochromeTest({
           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
         >
           <X className="h-3.5 w-3.5" />
-          Skip
+          {t.duochrome.skip}
         </button>
       </div>
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 py-6 text-center">
         <p className="text-xs font-semibold uppercase tracking-widest text-teal-700">
-          Helps distinguish minus (−) vs plus (+) power · ~15 seconds
+          {t.duochrome.eyebrow}
         </p>
         <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
-          Which side looks sharper and darker?
+          {t.duochrome.title}
         </h2>
         <p className="mt-2 max-w-md text-sm text-slate-600">
-          Gently cover your{" "}
+          {t.duochrome.coverPrefix}
           <strong className="font-semibold text-slate-900">
-            {eye === "left" ? "RIGHT" : "LEFT"} eye
+            {eye === "left" ? t.test.rightEye : t.test.leftEye}
           </strong>
-          . Look at the black rings on each color and pick the clearer side — don&apos;t
-          overthink it.
+          {t.duochrome.coverSuffix}
         </p>
 
         {/* Split Red (~630 nm) and Green (~535 nm) Duochrome Panel */}
@@ -148,7 +144,7 @@ export function DuochromeTest({
           >
             <DuochromeTarget />
             <span className="rounded-full bg-black/25 px-3 py-1 text-xs font-semibold text-white">
-              Red is sharper (←)
+              {t.duochrome.redSharper} (←)
             </span>
           </button>
 
@@ -160,7 +156,7 @@ export function DuochromeTest({
           >
             <DuochromeTarget />
             <span className="rounded-full bg-black/25 px-3 py-1 text-xs font-semibold text-white">
-              Green is sharper (→)
+              {t.duochrome.greenSharper} (→)
             </span>
           </button>
         </div>
@@ -172,7 +168,7 @@ export function DuochromeTest({
             className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition hover:border-teal-400 hover:bg-teal-50 hover:text-teal-900"
           >
             <Equal className="h-4 w-4 text-teal-700" />
-            <span>Both look equally sharp</span>
+            <span>{t.duochrome.bothEqual}</span>
           </button>
 
           <button
@@ -180,7 +176,7 @@ export function DuochromeTest({
             onClick={() => choose("skipped")}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
           >
-            <span>Not sure</span>
+            <span>{t.duochrome.notSure}</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>

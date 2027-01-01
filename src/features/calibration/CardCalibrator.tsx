@@ -20,6 +20,7 @@ import {
   computeCalibrationMetrics,
   logMarToHeightMm,
 } from "@/lib/optics";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import type { CalibrationMethod, ScreenCalibration } from "./types";
 
 interface CardCalibratorProps {
@@ -47,6 +48,7 @@ export function CardCalibrator({
   onBackHome,
   onConfirm,
 }: CardCalibratorProps) {
+  const { t } = useLanguage();
   const [dpr, setDpr] = useState(1);
   const [screenDims, setScreenDims] = useState<{ w: number; h: number }>({
     w: 1440,
@@ -181,12 +183,12 @@ export function CardCalibrator({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold tracking-tight text-slate-900">
-            Calibrate your screen scale
+            {t.calibration.cardTitle}
           </h2>
           <p className="mt-1 max-w-xl text-sm text-slate-600">
             {method === "card"
-              ? "Place any card flat against the outline and slide until edges match cleanly."
-              : "Don't have a card handy? Enter your display's diagonal size in inches for instant optical scaling."}
+              ? t.calibration.cardSubtitle
+              : t.calibration.diagSubtitle}
           </p>
         </div>
 
@@ -212,7 +214,7 @@ export function CardCalibrator({
           }`}
         >
           <CreditCard className="h-4 w-4 text-teal-700" />
-          <span>I Have a Card (Best Accuracy)</span>
+          <span>{t.calibration.modeCard}</span>
         </button>
 
         <button
@@ -225,7 +227,7 @@ export function CardCalibrator({
           }`}
         >
           <Monitor className="h-4 w-4 text-teal-700" />
-          <span>No Card? Enter Screen Size</span>
+          <span>{t.calibration.modeDiagonal}</span>
         </button>
       </div>
 
@@ -450,7 +452,7 @@ export function CardCalibrator({
           className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back
+          {t.calibration.back}
         </button>
 
         <button
@@ -461,8 +463,8 @@ export function CardCalibrator({
         >
           <span>
             {method === "screen-diagonal"
-              ? `Confirm ${diagonalInches}" Screen — Next`
-              : "Matches My Card — Next"}
+              ? `${t.calibration.confirmScreenPrefix} ${diagonalInches}" ${t.calibration.confirmScreenSuffix}`
+              : t.calibration.matchesCardNext}
           </span>
           <ArrowRight className="h-4 w-4" />
         </button>

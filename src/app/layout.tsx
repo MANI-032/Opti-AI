@@ -1,6 +1,15 @@
 import type { Metadata, Viewport } from "next";
+import { Noto_Sans_Telugu } from "next/font/google";
 import { PwaRegistrar } from "@/components/PwaRegistrar";
+import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
 import "./globals.css";
+
+const notoSansTelugu = Noto_Sans_Telugu({
+  subsets: ["telugu", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-telugu",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "OptiAI — Precision AI Vision Screening",
@@ -37,10 +46,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={notoSansTelugu.variable}>
       <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
         <PwaRegistrar />
-        {children}
+        <LanguageProvider>{children}</LanguageProvider>
       </body>
     </html>
   );

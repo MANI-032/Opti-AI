@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { ArrowRight, CheckCircle2, Compass, X } from "lucide-react";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { useRemoteController } from "@/features/remote/useRemoteController";
 import type { RemoteStageState } from "@/features/remote/types";
 import {
@@ -22,6 +23,7 @@ export function AstigmatismDial({
   onComplete,
   onSkipStage,
 }: AstigmatismDialProps) {
+  const { lang, t } = useLanguage();
   const [selected, setSelected] = useState<number[]>([]);
 
   const toggleMeridian = useCallback((deg: number) => {
@@ -41,11 +43,12 @@ export function AstigmatismDial({
   const remoteStageState: RemoteStageState = useMemo(
     () => ({
       stage: "astigmatism",
-      title: "Astigmatism Dial",
-      instruction: "Tap any darker lines, or All Lines Look Equally Sharp",
+      title: t.astigmatism.badge,
+      instruction: t.astigmatism.remoteInstruction,
       astigmatismSelected: selected,
+      lang,
     }),
-    [selected]
+    [selected, lang, t]
   );
 
   useRemoteController({
@@ -75,7 +78,7 @@ export function AstigmatismDial({
       <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5 sm:px-6">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white">
           <Compass className="h-3.5 w-3.5 text-teal-300" />
-          Astigmatism Dial Check
+          {t.astigmatism.badge}
         </span>
         <button
           type="button"
@@ -83,21 +86,19 @@ export function AstigmatismDial({
           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
         >
           <X className="h-3.5 w-3.5" />
-          Skip to Report
+          {t.astigmatism.skipToReport}
         </button>
       </div>
 
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-4 py-6 text-center">
         <p className="text-xs font-semibold uppercase tracking-widest text-teal-700">
-          Final Quick Check · ~20 seconds
+          {t.astigmatism.eyebrow}
         </p>
         <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
-          Do any lines look darker or sharper?
+          {t.astigmatism.title}
         </h2>
         <p className="mt-2 max-w-md text-sm text-slate-600">
-          Look comfortably at the center dot with both eyes open (or keep your usual
-          glasses on). Tap any spoke that clearly stands out — or choose below if
-          they all look identical.
+          {t.astigmatism.desc}
         </p>
 
         {/* Crisp high-contrast radial clock-dial SVG */}
@@ -235,7 +236,7 @@ export function AstigmatismDial({
             className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm font-semibold text-emerald-900 shadow-xs transition hover:bg-emerald-100"
           >
             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            <span>All lines look equally sharp</span>
+            <span>{t.astigmatism.allEqual}</span>
           </button>
 
           {selected.length > 0 && (
@@ -245,8 +246,7 @@ export function AstigmatismDial({
               className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
             >
               <span>
-                Submit Selected ({selected.length}{" "}
-                {selected.length === 1 ? "line" : "lines"})
+                {t.astigmatism.submitPrefix} ({selected.length})
               </span>
               <ArrowRight className="h-4 w-4" />
             </button>

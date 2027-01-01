@@ -36,6 +36,7 @@ import {
 import { useVisionTelemetry } from "@/features/calibration/useVisionTelemetry";
 import { generateRemoteSessionId } from "@/features/remote/sessionBus";
 import { RemotePairingModal } from "@/features/remote/RemotePairingModal";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { useRemoteController } from "@/features/remote/useRemoteController";
 import type { RemoteStageState } from "@/features/remote/types";
 import { GuardrailOverlay } from "./GuardrailOverlay";
@@ -117,6 +118,7 @@ export function TestSession({
   onComplete,
   onAbort,
 }: TestSessionProps) {
+  const { lang, t } = useLanguage();
   const [stage, setStage] = useState<SessionStage>("prep-left");
   const [dpr, setDpr] = useState(calibration.screen.calibratedDpr || 1);
   const [currentStimulusLogMar, setCurrentStimulusLogMar] = useState<number>(0.3);
@@ -386,10 +388,11 @@ export function TestSession({
     ]
   );
 
-  // Hands-free Web Speech voice control (W / M / E / 3, Up/Down/Left/Right, Skip)
+  // Hands-free Web Speech voice control (EN + Telugu + W / M / E / 3, Skip)
   const voice = useVoiceControl({
     canListen: isTesting,
     stage: "acuity",
+    lang,
     trialKey: `${activeEye}-${trialCount}`,
     onCommand: (cmd) => {
       if (cmd.kind === "skip") {
@@ -410,34 +413,38 @@ export function TestSession({
     if (stage === "prep-left") {
       return {
         stage: "intermission",
-        title: "Left Eye (OS)",
-        instruction: "Cover your Right Eye and tap Start Left Eye",
-        ctaLabel: "Start Left Eye (OS)",
+        title: t.test.leftEye,
+        instruction: t.test.remotePrepLeftInst,
+        ctaLabel: t.test.remoteStartLeftCta,
+        lang,
       };
     }
     if (stage === "test-left") {
       return {
         stage: "acuity",
-        title: "Left Eye (OS)",
-        instruction: "Match the open side of the E — say W, M, E, 3",
+        title: t.test.leftEye,
+        instruction: t.test.remoteAcuityInst,
         progress: `Trial ${Math.min(trialCount + 1, maxTrials)} / ${maxTrials}`,
+        lang,
       };
     }
     if (stage === "prep-right") {
       return {
         stage: "intermission",
-        title: "Switch to Right Eye",
-        instruction: "Cover your Left Eye and tap Start Right Eye",
-        ctaLabel: "Start Right Eye (OD)",
+        title: t.test.remoteSwitchTitle,
+        instruction: t.test.remotePrepRightInst,
+        ctaLabel: t.test.remoteStartRightCta,
+        lang,
       };
     }
     return {
       stage: "acuity",
-      title: "Right Eye (OD)",
-      instruction: "Match the open side of the E — say W, M, E, 3",
+      title: t.test.rightEye,
+      instruction: t.test.remoteAcuityInst,
       progress: `Trial ${Math.min(trialCount + 1, maxTrials)} / ${maxTrials}`,
+      lang,
     };
-  }, [stage, trialCount, maxTrials]);
+  }, [stage, trialCount, maxTrials, lang, t]);
 
   // Wireless Phone-as-Remote control (Supabase Realtime + SSE fallback)
   const { phoneConnected: remotePhoneConnected } = useRemoteController({
@@ -559,7 +566,7 @@ export function TestSession({
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white">
             <Eye className="h-3 w-3 text-teal-300" />
-            <span>{activeEye === "left" ? "Left Eye" : "Right Eye"}</span>
+            <span>{activeEye === "left" ? t.test.leftEye : t.test.rightEye}</span>
           </span>
 
           {isTesting && (
@@ -615,16 +622,16 @@ export function TestSession({
                 )}
                 <span className="hidden sm:inline">
                   {!voice.supported
-                    ? "No Voice"
+                    ? t.test.noVoice
                     : voice.status === "listening"
-                      ? "Voice On"
+                      ? t.test.voiceOn
                       : voice.status === "starting"
-                        ? "Starting Mic…"
+                        ? t.test.startingMic
                         : voice.status === "permission-denied" ||
                             voice.status === "unsupported-engine" ||
                             voice.status === "error"
-                          ? "Try Again"
-                          : "Enable Mic"}
+                          ? t.test.tryAgain
+                          : t.test.enableMic}
                 </span>
               </button>
 
@@ -657,7 +664,7 @@ export function TestSession({
           >
             <Smartphone className="h-3 w-3" />
             <span className="hidden sm:inline">
-              {remotePhoneConnected ? "Phone Live" : "Remote"}
+              {remotePhoneConnected ? t.test.phoneLive : t.test.remote}
             </span>
           </button>
 
@@ -687,7 +694,7 @@ export function TestSession({
             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
           >
             <X className="h-3.5 w-3.5" />
-            <span>Exit</span>
+            <span>{t.test.exit}</span>
           </button>
         </div>
       </div>
@@ -701,28 +708,23 @@ export function TestSession({
             </div>
 
             <p className="mt-5 text-xs font-semibold uppercase tracking-widest text-teal-700">
-              {activeEye === "left" ? "Eye 1 of 2" : "Eye 2 of 2"}
+              {activeEye === "left" ? t.test.eye1Of2 : t.test.eye2Of2}
             </p>
             <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
               {activeEye === "left"
-                ? "Now check your Left Eye"
-                : "Switch to your Right Eye"}
+                ? t.test.prepLeftTitle
+                : t.test.prepRightTitle}
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-slate-600">
-              Gently cover your{" "}
-              <strong className="font-semibold text-slate-900">
-                {activeEye === "left" ? "RIGHT" : "LEFT"} eye
-              </strong>{" "}
-              with your palm or a card — don&apos;t press on your eyelid. Keep both
-              eyes relaxed.
+              {activeEye === "left"
+                ? t.test.coverRightPrompt
+                : t.test.coverLeftPrompt}
             </p>
 
             {/* Practical everyday guidance */}
             <div className="mt-4 inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-600">
               <Glasses className="h-4 w-4 shrink-0 text-teal-700" />
-              <span>
-                Keep your usual glasses or contacts on to check how well they work.
-              </span>
+              <span>{t.test.glassesHint}</span>
             </div>
 
             {isWebcamMode && telemetry.status === "ready" && (
@@ -754,8 +756,8 @@ export function TestSession({
               >
                 <span>
                   {activeEye === "left"
-                    ? "I'm Ready — Start Left Eye"
-                    : "I'm Ready — Start Right Eye"}
+                    ? t.test.startLeftBtn
+                    : t.test.startRightBtn}
                 </span>
                 <ArrowRight className="h-4 w-4" />
               </button>

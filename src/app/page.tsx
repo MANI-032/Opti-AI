@@ -31,7 +31,6 @@ import { LongitudinalChart } from "@/features/report/LongitudinalChart";
 import { ScreeningReport } from "@/features/report/ScreeningReport";
 import type { StoredSession } from "@/features/report/types";
 import { useRemoteController } from "@/features/remote/useRemoteController";
-import type { RemoteStageState } from "@/features/remote/types";
 import { TestSession } from "@/features/test-session/TestSession";
 import type { CompletedSessionData } from "@/features/test-session/types";
 import {
@@ -48,6 +47,7 @@ import {
   type DuochromeResult,
   type NearVisionResult,
 } from "@/lib/clinical/diopterEstimator";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { loadSessions } from "@/lib/storage/history";
 import {
   clearSessionsSynced,
@@ -70,12 +70,6 @@ type AppView =
   | "report"
   | "history";
 
-const COMPLETE_REMOTE_STATE: RemoteStageState = {
-  stage: "complete",
-  title: "Screening Complete!",
-  instruction: "View your Power Card & Cosmic Certificate on the main screen.",
-};
-
 const emptySubscribe = () => () => {};
 
 function useIsClient(): boolean {
@@ -88,6 +82,7 @@ function useIsClient(): boolean {
 
 export default function HomePage() {
   const isClient = useIsClient();
+  const { lang, t } = useLanguage();
   const auth = useAuth();
   const [view, setView] = useState<AppView>("landing");
   const [calibration, setCalibration] = useState<CalibrationData | null>(null);
@@ -111,10 +106,18 @@ export default function HomePage() {
 
   const history = sessionState ?? (isClient ? loadSessions() : []);
 
-  // Keep `/remote` synced to `complete` once the Results Dashboard loads
+  // Keep `/remote` synced to `complete` (and active language) once the Results Dashboard loads
   useRemoteController({
     sessionId: view === "report" ? (calibration?.remoteSessionId ?? null) : null,
-    stageState: view === "report" ? COMPLETE_REMOTE_STATE : null,
+    stageState:
+      view === "report"
+        ? {
+            stage: "complete",
+            title: t.remote.completeTitle,
+            instruction: t.remote.completeDesc,
+            lang,
+          }
+        : null,
   });
 
   useEffect(() => {
@@ -363,18 +366,16 @@ export default function HomePage() {
           <div className="mx-auto max-w-2xl text-center">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
               <Lock className="h-3 w-3" />
-              <span>Private · Runs 100% on your device</span>
+              <span>{t.landing.privacyBadge}</span>
             </div>
 
             <h1 className="mt-6 text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">
-              Check your eyesight power with{" "}
-              <span className="text-teal-700">lab-grade precision.</span>
+              {t.landing.headlineStart}{" "}
+              <span className="text-teal-700">{t.landing.headlineAccent}</span>
             </h1>
 
             <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-slate-600">
-              Estimate your eye power (−D / +D), astigmatism axis, and low-light
-              contrast in ~3 minutes — calibrated strictly to your real screen and
-              distance.
+              {t.landing.subtitle}
             </p>
 
             <div className="mt-8 flex min-h-[52px] flex-wrap items-center justify-center gap-3">
@@ -383,7 +384,7 @@ export default function HomePage() {
                 onClick={() => setView("calibration")}
                 className="inline-flex items-center gap-2 rounded-2xl bg-teal-700 px-7 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
               >
-                <span>Start Free Vision Check</span>
+                <span>{t.landing.startCta}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
 
@@ -393,7 +394,7 @@ export default function HomePage() {
                   onClick={handleOpenHistory}
                   className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50"
                 >
-                  <span>View Latest Results</span>
+                  <span>{t.landing.viewLatest}</span>
                 </button>
               )}
             </div>
@@ -401,15 +402,15 @@ export default function HomePage() {
             <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-slate-500">
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                Just bring any bank or ID card
+                {t.landing.bulletCard}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                No account or uploads
+                {t.landing.bulletNoAccount}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                Estimated −D / +D in 0.25 D steps
+                {t.landing.bulletSteps}
               </span>
             </div>
 
@@ -417,43 +418,31 @@ export default function HomePage() {
           </div>
 
           <div className="mt-14 grid gap-4 sm:grid-cols-3">
-            <StepCard
-              num="1"
-              title="Match Screen Size"
-              desc="Hold a bank or ID card to the outline so every letter stays razor-sharp and physically exact."
-            />
-            <StepCard
-              num="2"
-              title="Distance & Quick Profile"
-              desc="Our green camera ring confirms posture and suggests your screen's sharpest distance."
-            />
-            <StepCard
-              num="3"
-              title="Get Power Estimate"
-              desc="Prescription-style OD/OS screening card with estimated −D/+D power, axis, and clinical deep dive."
-            />
+            <StepCard num="1" title={t.landing.step1Title} desc={t.landing.step1Desc} />
+            <StepCard num="2" title={t.landing.step2Title} desc={t.landing.step2Desc} />
+            <StepCard num="3" title={t.landing.step3Title} desc={t.landing.step3Desc} />
           </div>
 
           <div className="mt-8 grid gap-3 sm:grid-cols-4">
             <MiniPill
               icon={<Mic className="h-4 w-4 text-teal-700" />}
-              label="Voice Answers"
-              desc="Speak directions hands-free"
+              label={t.landing.pillVoiceTitle}
+              desc={t.landing.pillVoiceDesc}
             />
             <MiniPill
               icon={<Smartphone className="h-4 w-4 text-teal-700" />}
-              label="Phone Remote"
-              desc="Stand back 2–3 meters via QR"
+              label={t.landing.pillRemoteTitle}
+              desc={t.landing.pillRemoteDesc}
             />
             <MiniPill
               icon={<SunMedium className="h-4 w-4 text-teal-700" />}
-              label="Contrast Check"
-              desc="Night & glare sensitivity"
+              label={t.landing.pillContrastTitle}
+              desc={t.landing.pillContrastDesc}
             />
             <MiniPill
               icon={<Compass className="h-4 w-4 text-teal-700" />}
-              label="Astigmatism Dial"
-              desc="Spot uneven line sharpness"
+              label={t.landing.pillAstigTitle}
+              desc={t.landing.pillAstigDesc}
             />
           </div>
 
@@ -463,7 +452,7 @@ export default function HomePage() {
               onClick={() => setShowHowItWorks((v) => !v)}
               className="flex w-full items-center justify-between px-5 py-3.5 text-xs font-semibold text-slate-700 hover:text-slate-900"
             >
-              <span>How OptiAI calculates your estimate (Clinical Science)</span>
+              <span>{t.landing.howItWorks}</span>
               {showHowItWorks ? (
                 <ChevronUp className="h-4 w-4" />
               ) : (
