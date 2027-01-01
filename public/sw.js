@@ -5,8 +5,8 @@
  * - Strictly network-only for /api/* and supabase.co (Auth, Postgres, Realtime)
  */
 
-const SHELL_CACHE = "optiai-shell-v10";
-const MEDIAPIPE_CACHE = "optiai-mediapipe-v10";
+const SHELL_CACHE = "optiai-shell-v11";
+const MEDIAPIPE_CACHE = "optiai-mediapipe-v11";
 const ALLOWED_CACHES = new Set([SHELL_CACHE, MEDIAPIPE_CACHE]);
 
 const SHELL_PRECACHE_URLS = [

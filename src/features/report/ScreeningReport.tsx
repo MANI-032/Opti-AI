@@ -348,7 +348,7 @@ export function ScreeningReport({
       </div>
 
       {/* 3-Month Eye Check Calendar Reminder Card */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-indigo-200/80 bg-gradient-to-r from-indigo-50/80 via-white to-teal-50/60 px-5 py-4">
+      <div className="no-print flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#818CF8]/30 bg-gradient-to-r from-[#818CF8]/14 via-[#0B1124]/85 to-[#38BDF8]/12 px-5 py-4 backdrop-blur-xl">
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
             <CalendarPlus className="h-5 w-5" />
@@ -648,7 +648,7 @@ export function ScreeningReport({
             `OptiAI Vision Screening Summary (${sharePayload.d})\nOD (Right): ${estRight.formattedSph} (${odSnellen.metric})\nOS (Left): ${estLeft.formattedSph} (${osSnellen.metric})\nReliability: ${reliability.overallScore}%\nInteractive 3D Summary: ${summaryUrl}\n(Screening estimate only — not a prescription.)`
           );
           return (
-            <div className="no-print rounded-2xl border border-teal-200/80 bg-gradient-to-r from-teal-50/90 via-white to-cyan-50/70 p-4 sm:p-5">
+            <div className="no-print rounded-2xl border border-[#38BDF8]/30 bg-gradient-to-r from-[#38BDF8]/12 via-[#0B1124]/85 to-[#818CF8]/12 p-4 backdrop-blur-xl sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900">
@@ -961,10 +961,10 @@ function PrescriptionEyeCard({
   const snellen = logMarToSnellen(acuityLogMar);
   const toneBorder =
     estimate.sphDiopter === 0 && !estimate.nearAddDiopter
-      ? "border-emerald-200 bg-gradient-to-br from-emerald-50/70 via-white to-white"
+      ? "border-emerald-400/35 bg-gradient-to-br from-emerald-500/14 via-[#0B1124]/85 to-[#0B1124]/75"
       : estimate.sign === -1
-        ? "border-teal-200 bg-gradient-to-br from-teal-50/60 via-white to-white"
-        : "border-indigo-200 bg-gradient-to-br from-indigo-50/60 via-white to-white";
+        ? "border-[#38BDF8]/35 bg-gradient-to-br from-[#38BDF8]/14 via-[#0B1124]/85 to-[#0B1124]/75"
+        : "border-[#818CF8]/35 bg-gradient-to-br from-[#818CF8]/14 via-[#0B1124]/85 to-[#0B1124]/75";
 
   const conditionBadge =
     estimate.sphDiopter === 0 && !estimate.nearAddDiopter
