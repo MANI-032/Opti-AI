@@ -116,6 +116,14 @@ export default function CalibrationFlywheelPage() {
     [chartPoints]
   );
 
+  const scatterDomain: [number, number] = useMemo(() => {
+    if (chartPoints.length === 0) return [-4, 2];
+    const allVals = chartPoints.flatMap((pt) => [pt.actual, pt.predicted]);
+    const minV = Math.floor(Math.min(-4, ...allVals) - 0.5);
+    const maxV = Math.ceil(Math.max(2, ...allVals) + 0.5);
+    return [minV, maxV];
+  }, [chartPoints]);
+
   const handleExportCsv = () => {
     const csv = exportValidationCsv(
       chartPoints.map((pt) => ({ actual: pt.actual, predicted: pt.predicted }))
@@ -280,13 +288,14 @@ export default function CalibrationFlywheelPage() {
           ) : (
             <div className="mt-4 h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <ScatterChart margin={{ top: 16, right: 24, left: 0, bottom: 16 }}>
+                <ScatterChart margin={{ top: 16, right: 24, left: 8, bottom: 18 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                   <XAxis
                     type="number"
                     dataKey="actual"
                     name="Actual Rx"
-                    domain={[-4, 2]}
+                    domain={scatterDomain}
+                    tickCount={7}
                     tickFormatter={(v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}`}
                     tick={{ fontSize: 11, fill: "#64748b" }}
                     label={{
@@ -301,7 +310,8 @@ export default function CalibrationFlywheelPage() {
                     type="number"
                     dataKey="predicted"
                     name="Predicted"
-                    domain={[-4, 2]}
+                    domain={scatterDomain}
+                    tickCount={7}
                     tickFormatter={(v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}`}
                     tick={{ fontSize: 11, fill: "#64748b" }}
                     label={{
@@ -314,8 +324,8 @@ export default function CalibrationFlywheelPage() {
                   />
                   <ReferenceLine
                     segment={[
-                      { x: -4, y: -4 },
-                      { x: 2, y: 2 },
+                      { x: scatterDomain[0], y: scatterDomain[0] },
+                      { x: scatterDomain[1], y: scatterDomain[1] },
                     ]}
                     stroke="#0f766e"
                     strokeDasharray="5 4"
@@ -430,13 +440,15 @@ export default function CalibrationFlywheelPage() {
 
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <ScatterChart margin={{ top: 16, right: 32, left: 4, bottom: 16 }}>
+                <ScatterChart margin={{ top: 18, right: 80, left: 8, bottom: 18 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                   <XAxis
                     type="number"
                     dataKey="mean"
                     name="Mean SPH"
-                    tickFormatter={(v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}`}
+                    domain={["dataMin - 0.25", "dataMax + 0.25"]}
+                    tickCount={5}
+                    tickFormatter={(v: number) => `${v > 0 ? "+" : ""}${v.toFixed(2)}`}
                     tick={{ fontSize: 11, fill: "#64748b" }}
                     label={{
                       value: "Mean of Predicted & Actual SPH (D)",

@@ -366,7 +366,7 @@ export function TelemetryCalibrator({
             </div>
           ) : (
             /* Single Clean Manual Distance Input (zero competing dual sliders) */
-            <div className="flex h-full flex-col justify-center rounded-2xl border border-slate-200 bg-slate-50/80 p-6">
+            <div className="flex flex-col justify-start rounded-2xl border border-slate-200 bg-slate-50/80 p-6">
               <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
                 Manual Distance Mode
               </span>
