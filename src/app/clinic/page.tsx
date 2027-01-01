@@ -422,41 +422,49 @@ export default function ClinicKioskPage() {
         {/* Summary Triage Counts */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <SpatialCard className="p-4" maxTiltDeg={4}>
-            <div className="text-[11px] font-medium text-slate-500">Screened Today</div>
+            <div className="text-[11px] font-medium text-slate-500">
+              {lang === "te" ? "ఈరోజు పరీక్షించినవారు" : "Screened Today"}
+            </div>
             <div className="mt-1 font-mono text-2xl font-bold text-slate-900">{queue.length}</div>
           </SpatialCard>
           <SpatialCard className="border-emerald-200/90 bg-emerald-50/75 p-4" maxTiltDeg={4}>
-            <div className="text-[11px] font-semibold text-emerald-800">GREEN — Normal</div>
+            <div className="text-[11px] font-semibold text-emerald-800">
+              {lang === "te" ? "ఆకుపచ్చ — సాధారణం" : "GREEN — Normal"}
+            </div>
             <div className="mt-1 font-mono text-2xl font-bold text-emerald-900">{greenCount}</div>
           </SpatialCard>
           <SpatialCard className="border-amber-200/90 bg-amber-50/75 p-4" maxTiltDeg={4}>
-            <div className="text-[11px] font-semibold text-amber-800">AMBER — Optometrist</div>
+            <div className="text-[11px] font-semibold text-amber-800">
+              {lang === "te" ? "పసుపు — కంటి పరీక్ష సూచన" : "AMBER — Optometrist"}
+            </div>
             <div className="mt-1 font-mono text-2xl font-bold text-amber-900">{amberCount}</div>
           </SpatialCard>
           <SpatialCard className="border-rose-200/90 bg-rose-50/75 p-4" maxTiltDeg={4}>
-            <div className="text-[11px] font-semibold text-rose-800">RED — Urgent Refer</div>
+            <div className="text-[11px] font-semibold text-rose-800">
+              {lang === "te" ? "ఎరుపు — తక్షణ రిఫరల్" : "RED — Urgent Refer"}
+            </div>
             <div className="mt-1 font-mono text-2xl font-bold text-rose-900">{redCount}</div>
           </SpatialCard>
         </div>
 
         {/* Fast Walk-In Intake Form */}
         <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Plus className="h-4 w-4 text-teal-700" />
               <h2 className="text-base font-semibold text-slate-900">
-                New Walk-In Patient Screening
+                {lang === "te" ? "కొత్త రోగి స్క్రీనింగ్" : "New Walk-In Patient Screening"}
               </h2>
             </div>
             <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-[11px] font-semibold text-teal-800">
-              ISO 8596 Crowded Mode ON
+              {lang === "te" ? "ISO 8596 క్రౌడెడ్ మోడ్ ON" : "ISO 8596 Crowded Mode ON"}
             </span>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-4">
             <input
               type="text"
-              placeholder="Patient Name / Token ID"
+              placeholder={lang === "te" ? "రోగి పేరు / టోకెన్ సంఖ్య" : "Patient Name / Token ID"}
               value={patientName}
               onChange={(e) => setPatientName(e.target.value)}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none sm:col-span-2"
@@ -465,14 +473,14 @@ export default function ClinicKioskPage() {
               type="number"
               min={4}
               max={110}
-              placeholder="Age"
+              placeholder={lang === "te" ? "వయస్సు" : "Age"}
               value={patientAge}
               onChange={(e) => setPatientAge(e.target.value)}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none"
             />
             <input
               type="text"
-              placeholder="Phone / Notes (optional)"
+              placeholder={lang === "te" ? "ఫోన్ / గమనికలు (ఐచ్ఛికం)" : "Phone / Notes (optional)"}
               value={patientPhone}
               onChange={(e) => setPatientPhone(e.target.value)}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none"
@@ -481,7 +489,7 @@ export default function ClinicKioskPage() {
 
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-700">
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
-              <span>Distance:</span>
+              <span>{lang === "te" ? "దూరం:" : "Distance:"}</span>
               <select
                 value={distanceCm}
                 onChange={(e) => setDistanceCm(Number(e.target.value))}
@@ -501,7 +509,7 @@ export default function ClinicKioskPage() {
                 onChange={(e) => setIncludePd(e.target.checked)}
                 className="accent-teal-700"
               />
-              Include PD (Webcam)
+              {lang === "te" ? "PD (కెమెరా)" : "Include PD (Webcam)"}
             </label>
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
               <input
@@ -510,7 +518,7 @@ export default function ClinicKioskPage() {
                 onChange={(e) => setIncludeAmsler(e.target.checked)}
                 className="accent-teal-700"
               />
-              Include Amsler Grid
+              {lang === "te" ? "ఆమ్స్లర్ గ్రిడ్" : "Include Amsler Grid"}
             </label>
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
               <input
@@ -519,7 +527,7 @@ export default function ClinicKioskPage() {
                 onChange={(e) => setIncludeColor(e.target.checked)}
                 className="accent-teal-700"
               />
-              Include Color Vision
+              {lang === "te" ? "వర్ణ దృష్టి" : "Include Color Vision"}
             </label>
           </div>
 
@@ -532,7 +540,11 @@ export default function ClinicKioskPage() {
               className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
             >
               <Play className="h-4 w-4" />
-              <span>Launch Rapid Screening (~90s)</span>
+              <span>
+                {lang === "te"
+                  ? "త్వరిత పరీక్ష ప్రారంభించు (~90 సె)"
+                  : "Launch Rapid Screening (~90s)"}
+              </span>
             </button>
           </div>
         </div>
@@ -543,7 +555,7 @@ export default function ClinicKioskPage() {
             <div className="flex items-center gap-2">
               <UserCheck className="h-4 w-4 text-teal-700" />
               <h2 className="text-base font-semibold text-slate-900">
-                Patient Screening Queue
+                {lang === "te" ? "రోగుల స్క్రీనింగ్ జాబితా" : "Patient Screening Queue"}
               </h2>
             </div>
 
@@ -555,7 +567,7 @@ export default function ClinicKioskPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-45"
               >
                 <Download className="h-3.5 w-3.5" />
-                Batch CSV Export
+                {lang === "te" ? "CSV ఎగుమతి" : "Batch CSV Export"}
               </button>
               {queue.length > 0 && (
                 <button
@@ -564,7 +576,7 @@ export default function ClinicKioskPage() {
                   className="inline-flex items-center gap-1 rounded-xl border border-rose-200 px-3 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  Clear
+                  {lang === "te" ? "తొలగించు" : "Clear"}
                 </button>
               )}
             </div>
@@ -574,7 +586,9 @@ export default function ClinicKioskPage() {
             <div className="mt-4 flex h-36 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50 text-xs text-slate-500">
               <CheckCircle2 className="h-6 w-6 text-slate-300" />
               <p className="mt-2">
-                No walk-in patients screened yet today. Enter a name/token above to begin.
+                {lang === "te"
+                  ? "ఈరోజు ఇంకా ఏ రోగిని పరీక్షించలేదు. ప్రారంభించడానికి పైన పేరు నమోదు చేయండి."
+                  : "No walk-in patients screened yet today. Enter a name/token above to begin."}
               </p>
             </div>
           ) : (
@@ -582,12 +596,16 @@ export default function ClinicKioskPage() {
               <table className="w-full min-w-[720px] text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    <th className="py-2.5 pr-3">Token / Patient</th>
-                    <th className="py-2.5 pr-3">Age</th>
-                    <th className="py-2.5 pr-3">OD (Right)</th>
-                    <th className="py-2.5 pr-3">OS (Left)</th>
-                    <th className="py-2.5 pr-3">PD / Amsler / Color</th>
-                    <th className="py-2.5 pr-3">Triage</th>
+                    <th className="py-2.5 pr-3">
+                      {lang === "te" ? "టోకెన్ / రోగి" : "Token / Patient"}
+                    </th>
+                    <th className="py-2.5 pr-3">{lang === "te" ? "వయస్సు" : "Age"}</th>
+                    <th className="py-2.5 pr-3">{lang === "te" ? "కుడి (OD)" : "OD (Right)"}</th>
+                    <th className="py-2.5 pr-3">{lang === "te" ? "ఎడమ (OS)" : "OS (Left)"}</th>
+                    <th className="py-2.5 pr-3">
+                      {lang === "te" ? "PD / ఆమ్స్లర్ / రంగులు" : "PD / Amsler / Color"}
+                    </th>
+                    <th className="py-2.5 pr-3">{lang === "te" ? "స్థాయి" : "Triage"}</th>
                     <th className="py-2.5 text-right">PDF</th>
                   </tr>
                 </thead>
@@ -620,7 +638,13 @@ export default function ClinicKioskPage() {
                                 : "bg-rose-100 text-rose-800"
                           }`}
                         >
-                          {row.triage.level}
+                          {lang === "te"
+                            ? row.triage.level === "GREEN"
+                              ? "సాధారణం"
+                              : row.triage.level === "AMBER"
+                                ? "పరీక్ష సూచన"
+                                : "రిఫరల్"
+                            : row.triage.level}
                         </span>
                       </td>
                       <td className="py-3 text-right">

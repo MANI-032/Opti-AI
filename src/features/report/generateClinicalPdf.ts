@@ -5,11 +5,16 @@
  */
 
 import { jsPDF } from "jspdf";
+import QRCode from "qrcode";
 import {
   estimateEyeDiopter,
   type EyeDiopterEstimate,
 } from "@/lib/clinical/diopterEstimator";
 import { formatLogMar, logMarToSnellen } from "@/lib/optics";
+import {
+  buildSummaryPayloadFromSession,
+  buildSummaryShareUrl,
+} from "@/lib/report/shareCodec";
 import type { StoredSession } from "./types";
 
 export interface ClinicalPdfOptions {
@@ -18,6 +23,8 @@ export interface ClinicalPdfOptions {
   modelVersion?: string;
   estLeft?: EyeDiopterEstimate;
   estRight?: EyeDiopterEstimate;
+  /** Optional pre-rendered PNG data URL for the bottom-right QR code. */
+  qrDataUrl?: string;
 }
 
 function asciiSafe(text: string): string {
@@ -512,7 +519,7 @@ export function buildClinicalPdfDocument(
   y += 27;
   drawQuestMiniChart(doc, session, margin, y, contentW, 56);
 
-  // 7. Calibration & Trial Metadata Note
+  // 7. Calibration & Trial Metadata Note + Optional Scannable QR Code
   y += 63;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.2);
@@ -528,6 +535,21 @@ export function buildClinicalPdfDocument(
     margin,
     y
   );
+
+  if (options.qrDataUrl) {
+    const qrSize = 24;
+    const qrX = pageW - margin - qrSize;
+    const qrY = 242;
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(203, 213, 225);
+    doc.roundedRect(qrX - 1.5, qrY - 1.5, qrSize + 3, qrSize + 3, 1.5, 1.5, "FD");
+    doc.addImage(options.qrDataUrl, "PNG", qrX, qrY, qrSize, qrSize);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(5.8);
+    doc.setTextColor(15, 118, 110);
+    doc.text("Scan for Interactive", qrX - 3, qrY + 10, { align: "right" });
+    doc.text("3D Clinical View", qrX - 3, qrY + 13.5, { align: "right" });
+  }
 
   // 8. Disclaimer Footer
   doc.setDrawColor(203, 213, 225);
@@ -554,11 +576,62 @@ export function buildClinicalPdfDocument(
   return doc;
 }
 
-export function downloadClinicalPdf(
+export async function downloadClinicalPdf(
   session: StoredSession,
   options: ClinicalPdfOptions = {}
-): void {
-  const doc = buildClinicalPdfDocument(session, options);
+): Promise<void> {
+  let qrDataUrl = options.qrDataUrl;
+  if (!qrDataUrl) {
+    try {
+      const estLeft =
+        options.estLeft ??
+        session.diopterLeft ??
+        estimateEyeDiopter({
+          distanceLogMar: session.leftEye.estimate.mean,
+          posteriorSd: session.leftEye.estimate.sd,
+          duochrome: session.duochromeResult?.leftEye,
+          nearLogMar: session.nearVisionResult?.nearLogMar,
+          ageBracket: session.ageBracket,
+          blurSymptom: session.blurSymptom,
+          astigmatism: session.astigmatismResult,
+          manualFallback: session.telemetryMode === "manual-fallback",
+          hitResolutionCeiling: session.leftEye.hitResolutionCeiling,
+        });
+      const estRight =
+        options.estRight ??
+        session.diopterRight ??
+        estimateEyeDiopter({
+          distanceLogMar: session.rightEye.estimate.mean,
+          posteriorSd: session.rightEye.estimate.sd,
+          duochrome: session.duochromeResult?.rightEye,
+          nearLogMar: session.nearVisionResult?.nearLogMar,
+          ageBracket: session.ageBracket,
+          blurSymptom: session.blurSymptom,
+          astigmatism: session.astigmatismResult,
+          manualFallback: session.telemetryMode === "manual-fallback",
+          hitResolutionCeiling: session.rightEye.hitResolutionCeiling,
+        });
+      const payload = buildSummaryPayloadFromSession(session, estLeft, estRight, {
+        modelVersion: options.modelVersion,
+        clinicName: options.clinicName,
+      });
+      const origin =
+        typeof window !== "undefined" && !window.location.hostname.includes("localhost")
+          ? window.location.origin
+          : "https://opti-ai-vision.netlify.app";
+      const shareUrl = buildSummaryShareUrl(payload, origin);
+      qrDataUrl = await QRCode.toDataURL(shareUrl, {
+        width: 180,
+        margin: 1,
+        errorCorrectionLevel: "M",
+        color: { dark: "#0f172a", light: "#ffffff" },
+      });
+    } catch {
+      qrDataUrl = undefined;
+    }
+  }
+
+  const doc = buildClinicalPdfDocument(session, { ...options, qrDataUrl });
   const datePart = session.createdAt.slice(0, 10);
   doc.save(`OptiAI-Clinical-Report-${datePart}.pdf`);
 }

@@ -6,6 +6,7 @@ import {
   Building2,
   Cloud,
   Eye,
+  HeartPulse,
   History,
   Lock,
   Sparkles,
@@ -136,6 +137,21 @@ export function AppHeader({
           </button>
 
           <LanguageToggle variant={isDark ? "dark" : "light"} />
+
+          <Link
+            href="/coach"
+            prefetch={false}
+            className={`hidden items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition md:inline-flex ${
+              isDark
+                ? "border-white/15 bg-white/5 text-slate-200 hover:border-cyan-300/40 hover:bg-white/10"
+                : "border-slate-200 bg-white text-slate-700 shadow-xs hover:border-teal-300 hover:bg-teal-50/50 hover:text-teal-900"
+            }`}
+          >
+            <HeartPulse
+              className={`h-3.5 w-3.5 ${isDark ? "text-cyan-300" : "text-teal-700"}`}
+            />
+            <span>Eye Coach</span>
+          </Link>
 
           <Link
             href="/calibration"

@@ -68,6 +68,7 @@ export interface StoredSession {
   redFlags?: RedFlagSymptoms | null;
   clinicName?: string | null;
   patientName?: string | null;
+  profileLabel?: string | null;
   reliability: ReliabilityBreakdown;
   assessment: ClinicalScreeningAssessment;
 }

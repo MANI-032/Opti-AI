@@ -116,6 +116,18 @@ export default function CalibrationFlywheelPage() {
     [chartPoints]
   );
 
+  const baYDomain: [number, number] = useMemo(() => {
+    if (validationStats.n < 2) return [-1, 1];
+    const diffs = validationStats.blandAltmanPoints.map((p) => p.diff);
+    const minVal = Math.min(...diffs, validationStats.loaLower);
+    const maxVal = Math.max(...diffs, validationStats.loaUpper);
+    const pad = Math.max(0.08, (maxVal - minVal) * 0.22);
+    return [
+      Number((minVal - pad).toFixed(2)),
+      Number((maxVal + pad).toFixed(2)),
+    ];
+  }, [validationStats]);
+
   const scatterDomain: [number, number] = useMemo(() => {
     if (chartPoints.length === 0) return [-4, 2];
     const allVals = chartPoints.flatMap((pt) => [pt.actual, pt.predicted]);
@@ -462,6 +474,8 @@ export default function CalibrationFlywheelPage() {
                     type="number"
                     dataKey="diff"
                     name="Difference"
+                    domain={baYDomain}
+                    tickCount={5}
                     tickFormatter={(v: number) => `${v > 0 ? "+" : ""}${v.toFixed(2)}`}
                     tick={{ fontSize: 11, fill: "#64748b" }}
                     label={{

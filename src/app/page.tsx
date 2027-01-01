@@ -12,11 +12,14 @@ import {
   ChevronUp,
   Compass,
   Eye,
+  HeartPulse,
   Lock,
   Mic,
+  Rocket,
   Smartphone,
   Sparkles,
   SunMedium,
+  X,
 } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { DisclaimerBanner } from "@/components/DisclaimerBanner";
@@ -24,6 +27,20 @@ import { IosInstallBanner } from "@/components/InstallPwaButton";
 import { SpatialBackdrop } from "@/components/spatial/SpatialBackdrop";
 import { SpatialButton } from "@/components/spatial/SpatialButton";
 import { SpatialCard } from "@/components/spatial/SpatialCard";
+import {
+  parseChallengeParams,
+  type ChallengeInfo,
+} from "@/features/certificate/challengeLink";
+import {
+  DEFAULT_SELF_PROFILE,
+  filterSessionsByProfile,
+  loadActiveProfileId,
+  loadFamilyProfiles,
+  saveActiveProfileId,
+  saveFamilyProfiles,
+  type FamilyProfile,
+} from "@/features/family/familyStore";
+import { ProfileSwitcher } from "@/features/family/ProfileSwitcher";
 import type { HeroOpticalMode } from "@/features/hero3d/OpticalEyeHero3D";
 
 const OpticalEyeHero3D = dynamic(
@@ -130,8 +147,23 @@ export default function HomePage() {
   const [pendingAmsler, setPendingAmsler] = useState<AmslerResult | null>(null);
   const [showHowItWorks, setShowHowItWorks] = useState(false);
   const [heroMode, setHeroMode] = useState<HeroOpticalMode>("emmetropia");
+  const [dismissedChallenge, setDismissedChallenge] = useState(false);
+  const [profilesOverride, setProfilesOverride] = useState<FamilyProfile[] | null>(null);
+  const [activeProfileOverride, setActiveProfileOverride] = useState<string | null>(null);
 
   const history = sessionState ?? (isClient ? loadSessions() : []);
+  const profiles = profilesOverride ?? (isClient ? loadFamilyProfiles() : [DEFAULT_SELF_PROFILE]);
+  const activeProfileId = activeProfileOverride ?? (isClient ? loadActiveProfileId() : DEFAULT_SELF_PROFILE.id);
+  const activeProfile =
+    profiles.find((p) => p.id === activeProfileId) ??
+    profiles[0] ??
+    DEFAULT_SELF_PROFILE;
+  const filteredHistory = filterSessionsByProfile(history, activeProfile);
+
+  const challengeInfo: ChallengeInfo | null =
+    isClient && !dismissedChallenge
+      ? parseChallengeParams(window.location.search)
+      : null;
 
   // Keep `/remote` synced to `complete` (and active language) once the Results Dashboard loads
   useRemoteController({
@@ -272,6 +304,7 @@ export default function HomePage() {
       blurSymptom: calibration.blurSymptom,
       diopterLeft,
       diopterRight,
+      profileLabel: activeProfile.name,
       reliability,
       assessment,
     };
@@ -457,7 +490,38 @@ export default function HomePage() {
               onOpenAuth={() => setShowAuthModal(true)}
             />
 
-            <section className="mx-auto max-w-6xl px-4 pt-10 sm:px-6 sm:pt-14">
+            <section className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-10">
+              {challengeInfo && (
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-400/35 bg-gradient-to-r from-cyan-500/15 via-indigo-500/15 to-fuchsia-500/15 px-4 py-3 text-xs text-white backdrop-blur-md">
+                  <div className="flex items-center gap-2.5">
+                    <Rocket className="h-4 w-4 shrink-0 text-cyan-300" />
+                    <span>
+                      <strong>{challengeInfo.by}</strong> unlocked{" "}
+                      <strong className="text-cyan-200">{challengeInfo.rankLabel}</strong>
+                      {challengeInfo.acuity ? ` (${challengeInfo.acuity})` : ""} on OptiAI —
+                      Can you beat their vision rank?
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setView("calibration")}
+                      className="rounded-lg bg-cyan-500 px-3 py-1.5 text-[11px] font-semibold text-slate-950 hover:bg-cyan-400"
+                    >
+                      Accept Challenge →
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Dismiss challenge banner"
+                      onClick={() => setDismissedChallenge(true)}
+                      className="rounded-lg p-1 text-slate-300 hover:bg-white/10 hover:text-white"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-8">
                 {/* Left Column: Headline, Trust Metrics, Spatial CTA */}
                 <motion.div
@@ -637,9 +701,35 @@ export default function HomePage() {
                 )}
               </SpatialCard>
 
-              {history.length > 0 && (
-                <div className="mt-8">
-                  <LongitudinalChart sessions={history} />
+              <SpatialCard className="mt-8 p-4 sm:p-5" disableTilt>
+                <ProfileSwitcher
+                  profiles={profiles}
+                  activeProfileId={activeProfile.id}
+                  onSelect={(id) => {
+                    setActiveProfileOverride(id);
+                    saveActiveProfileId(id);
+                  }}
+                  onAdd={(p) => {
+                    const next = [...profiles, p];
+                    setProfilesOverride(next);
+                    saveFamilyProfiles(next);
+                    setActiveProfileOverride(p.id);
+                    saveActiveProfileId(p.id);
+                  }}
+                  onDelete={(id) => {
+                    const next = profiles.filter((p) => p.id !== id);
+                    const safe = next.length > 0 ? next : [DEFAULT_SELF_PROFILE];
+                    setProfilesOverride(safe);
+                    saveFamilyProfiles(safe);
+                    setActiveProfileOverride(DEFAULT_SELF_PROFILE.id);
+                    saveActiveProfileId(DEFAULT_SELF_PROFILE.id);
+                  }}
+                />
+              </SpatialCard>
+
+              {filteredHistory.length > 0 && (
+                <div className="mt-6">
+                  <LongitudinalChart sessions={filteredHistory} />
                 </div>
               )}
 
@@ -647,23 +737,31 @@ export default function HomePage() {
                 <DisclaimerBanner />
               </div>
 
-              {/* Compact Mobile Quick Access to /calibration & /clinic (keeps 390px header clean) */}
-              <div className="mt-5 grid grid-cols-2 gap-2.5 md:hidden">
+              {/* Compact Mobile Quick Access to /coach, /calibration & /clinic */}
+              <div className="mt-5 grid grid-cols-3 gap-2 md:hidden">
+                <Link
+                  href="/coach"
+                  prefetch={false}
+                  className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-2.5 text-[11px] font-semibold text-slate-700 shadow-2xs"
+                >
+                  <HeartPulse className="h-3.5 w-3.5 text-teal-700" />
+                  Eye Coach
+                </Link>
                 <Link
                   href="/calibration"
                   prefetch={false}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs"
+                  className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-2.5 text-[11px] font-semibold text-slate-700 shadow-2xs"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-teal-700" />
-                  {t.header.aiCalibration}
+                  Calibration
                 </Link>
                 <Link
                   href="/clinic"
                   prefetch={false}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs"
+                  className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-2.5 text-[11px] font-semibold text-slate-700 shadow-2xs"
                 >
                   <Building2 className="h-3.5 w-3.5 text-teal-700" />
-                  Clinic Kiosk
+                  Clinic
                 </Link>
               </div>
             </main>

@@ -68,6 +68,8 @@ export function getCertificateFilename(isoDate: string): string {
   return `OptiAI-Vision-Card-${safeDate}.png`;
 }
 
+import { buildChallengeUrl } from "./challengeLink";
+
 export function buildCertificateShareText(params: {
   userName?: string;
   tier: CosmicTier;
@@ -75,9 +77,16 @@ export function buildCertificateShareText(params: {
   osSph: string;
   odAcuity: string;
   osAcuity: string;
+  origin?: string;
 }): string {
   const prefix = params.userName?.trim()
     ? `${params.userName.trim()}'s OptiAI Cosmic Vision Card`
     : "My OptiAI Cosmic Vision Card";
-  return `${prefix} ✨\nRank: ${params.tier.title}\nOD: ${params.odSph} (${params.odAcuity}) | OS: ${params.osSph} (${params.osAcuity})\nTry your free screening at https://opti-ai-vision.netlify.app`;
+  const challengeUrl = buildChallengeUrl({
+    origin: params.origin,
+    rankBadgeText: params.tier.badgeText,
+    by: params.userName?.trim(),
+    acuity: params.odAcuity,
+  });
+  return `${prefix} ✨\nRank: ${params.tier.title}\nOD: ${params.odSph} (${params.odAcuity}) | OS: ${params.osSph} (${params.osAcuity})\nCan you beat my rank? ${challengeUrl}`;
 }

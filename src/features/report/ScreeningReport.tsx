@@ -10,8 +10,11 @@ import {
   CheckCircle2,
   Compass,
   Download,
+  ExternalLink,
   FileText,
   Glasses,
+  MapPin,
+  MessageCircle,
   Microscope,
   Printer,
   RotateCcw,
@@ -38,6 +41,10 @@ import {
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { hasAnyRedFlag } from "@/features/safety/RedFlagTriage";
 import { downloadClinicalPdf } from "./generateClinicalPdf";
+import {
+  buildSummaryPayloadFromSession,
+  buildSummaryShareUrl,
+} from "@/lib/report/shareCodec";
 import { VisionSimulator } from "./VisionSimulator";
 import { EyeSummaryCard } from "./EyeSummaryCard";
 import { LongitudinalChart } from "./LongitudinalChart";
@@ -591,6 +598,68 @@ export function ScreeningReport({
             contrastPercent={contrastResult?.thresholdPercent ?? null}
           />
         </div>
+
+        {/* 1-Tap Optometrist & WhatsApp Clinic Handoff */}
+        {(() => {
+          const sharePayload = buildSummaryPayloadFromSession(
+            session,
+            estLeft,
+            estRight,
+            { clinicName: session.clinicName }
+          );
+          const origin =
+            typeof window !== "undefined" && !window.location.hostname.includes("localhost")
+              ? window.location.origin
+              : "https://opti-ai-vision.netlify.app";
+          const summaryUrl = buildSummaryShareUrl(sharePayload, origin);
+          const waText = encodeURIComponent(
+            `OptiAI Vision Screening Summary (${sharePayload.d})\nOD (Right): ${estRight.formattedSph} (${odSnellen.metric})\nOS (Left): ${estLeft.formattedSph} (${osSnellen.metric})\nReliability: ${reliability.overallScore}%\nInteractive 3D Summary: ${summaryUrl}\n(Screening estimate only — not a prescription.)`
+          );
+          return (
+            <div className="no-print rounded-2xl border border-teal-200/80 bg-gradient-to-r from-teal-50/90 via-white to-cyan-50/70 p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Next Step: Confirm With a Licensed Optometrist
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    Share your non-PII screening summary (with interactive 3D eye model)
+                    directly with your eye clinic or family.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href="https://www.google.com/maps/search/optometrist+eye+clinic+near+me"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50"
+                  >
+                    <MapPin className="h-3.5 w-3.5 text-teal-700" />
+                    Find Nearby Eye Clinics
+                  </a>
+                  <a
+                    href={`https://wa.me/?text=${waText}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    Share via WhatsApp
+                  </a>
+                  <a
+                    href={summaryUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-900 hover:bg-teal-100"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    QR Summary
+                  </a>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 px-5 py-3.5 text-xs text-slate-600">
           <span className="inline-flex items-center gap-1.5">

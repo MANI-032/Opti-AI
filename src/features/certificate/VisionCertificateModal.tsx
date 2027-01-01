@@ -4,11 +4,13 @@ import { useState } from "react";
 import {
   Check,
   Download,
+  Link2,
   Loader2,
   Share2,
   Sparkles,
   X,
 } from "lucide-react";
+import { buildChallengeUrl } from "./challengeLink";
 import {
   buildCertificateShareText,
   getCertificateFilename,
@@ -37,6 +39,28 @@ export function VisionCertificateModal({
   const [exporting, setExporting] = useState(false);
   const [shareNote, setShareNote] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [challengeCopied, setChallengeCopied] = useState(false);
+
+  const handleCopyChallenge = async () => {
+    const origin =
+      typeof window !== "undefined" && !window.location.hostname.includes("localhost")
+        ? window.location.origin
+        : "https://opti-ai-vision.netlify.app";
+    const url = buildChallengeUrl({
+      origin,
+      rankBadgeText: renderData.tier.badgeText,
+      by: userName,
+      acuity: renderData.odAcuity,
+    });
+    try {
+      await navigator.clipboard.writeText(url);
+      setChallengeCopied(true);
+      setShareNote("Challenge link copied! Send it to friends & family.");
+      window.setTimeout(() => setChallengeCopied(false), 2400);
+    } catch {
+      setShareNote(url);
+    }
+  };
 
   const fullData: CertificateRenderData = {
     ...renderData,
@@ -251,6 +275,21 @@ export function VisionCertificateModal({
                   <Share2 className="h-4 w-4" />
                 )}
                 <span>{copied ? "Copied Caption & Saved PNG" : "Share Card"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleCopyChallenge()}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-400/30 bg-cyan-500/10 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
+              >
+                {challengeCopied ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-300" />
+                ) : (
+                  <Link2 className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {challengeCopied ? "Challenge Link Copied!" : "Copy Challenge Link"}
+                </span>
               </button>
             </div>
 
