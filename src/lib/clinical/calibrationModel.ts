@@ -7,6 +7,7 @@
  */
 
 import {
+  computeVergenceCorrectionD,
   formatDiopter,
   logMarToDefocusMagnitudeD,
   roundToQuarterDiopter,
@@ -47,6 +48,8 @@ export interface PersonalOffsetPair {
 
 export interface TrainingPair {
   distanceLogMar: number;
+  /** Optional actual/locked viewing distance in cm for vergence-corrected refitting. */
+  distanceCm?: number | null;
   sign: -1 | 0 | 1;
   actualSph: number;
 }
@@ -86,11 +89,17 @@ function clamp(value: number, min: number, max: number): number {
 export function predictSphFromWeights(
   distanceLogMar: number,
   sign: -1 | 0 | 1,
-  weights: Pick<CalibrationWeights, "blendowskeK" | "biasOffsetD">
+  weights: Pick<CalibrationWeights, "blendowskeK" | "biasOffsetD">,
+  distanceCm?: number | null
 ): number {
   const baseMag = logMarToDefocusMagnitudeD(distanceLogMar);
+  const vergenceD =
+    sign === -1 ? computeVergenceCorrectionD(distanceCm, distanceLogMar) : 0;
   const feature = sign === 0 ? 0 : sign * (baseMag / BASELINE_BLENDOWSKE_K);
-  const raw = weights.blendowskeK * feature + weights.biasOffsetD;
+  const raw =
+    weights.blendowskeK * feature +
+    (sign === -1 ? -vergenceD : 0) +
+    weights.biasOffsetD;
   return clamp(raw, -12, 8);
 }
 
@@ -154,7 +163,8 @@ export function applyCalibration(
   rawEstimate: EyeDiopterEstimate,
   distanceLogMar: number,
   weights: CalibrationWeights = DEFAULT_CALIBRATION_WEIGHTS,
-  personalOffsetD = 0
+  personalOffsetD = 0,
+  distanceCm?: number | null
 ): CalibratedEstimateResult {
   const safeOffset = clamp(
     Number.isFinite(personalOffsetD) ? personalOffsetD : 0,
@@ -168,7 +178,7 @@ export function applyCalibration(
 
   const modelPredicted = isDefaultModel
     ? rawEstimate.sphDiopter
-    : predictSphFromWeights(distanceLogMar, rawEstimate.sign, weights);
+    : predictSphFromWeights(distanceLogMar, rawEstimate.sign, weights, distanceCm);
 
   const calibratedSphDiopter = roundToQuarterDiopter(modelPredicted + safeOffset);
   const rawSphDiopter = roundToQuarterDiopter(rawEstimate.sphDiopter);
@@ -196,7 +206,7 @@ function computeAccuracyMetrics(
   let absSum = 0;
   let withinCount = 0;
   for (const p of pairs) {
-    const pred = predictSphFromWeights(p.distanceLogMar, p.sign, weights);
+    const pred = predictSphFromWeights(p.distanceLogMar, p.sign, weights, p.distanceCm);
     const err = Math.abs(pred - p.actualSph);
     absSum += err;
     if (err <= 0.5 + 1e-6) withinCount++;
@@ -241,7 +251,7 @@ export function refitDefocusModel(
       maeReductionD: 0,
       predictions: valid.map((p) => {
         const pred = roundToQuarterDiopter(
-          predictSphFromWeights(p.distanceLogMar, p.sign, baseline)
+          predictSphFromWeights(p.distanceLogMar, p.sign, baseline, p.distanceCm)
         );
         return {
           actualSph: p.actualSph,
@@ -264,8 +274,10 @@ export function refitDefocusModel(
 
   for (const p of valid) {
     const baseMag = logMarToDefocusMagnitudeD(p.distanceLogMar);
+    const vergenceD =
+      p.sign === -1 ? computeVergenceCorrectionD(p.distanceCm, p.distanceLogMar) : 0;
     const x = p.sign === 0 ? 0 : p.sign * (baseMag / BASELINE_BLENDOWSKE_K);
-    const r = p.actualSph - BASELINE_BLENDOWSKE_K * x;
+    const r = p.actualSph - (BASELINE_BLENDOWSKE_K * x - vergenceD);
     sumX2 += x * x;
     sumX += x;
     sumXR += x * r;
@@ -313,10 +325,10 @@ export function refitDefocusModel(
     predictions: valid.map((p) => ({
       actualSph: p.actualSph,
       baselinePredSph: roundToQuarterDiopter(
-        predictSphFromWeights(p.distanceLogMar, p.sign, baseline)
+        predictSphFromWeights(p.distanceLogMar, p.sign, baseline, p.distanceCm)
       ),
       refitPredSph: roundToQuarterDiopter(
-        predictSphFromWeights(p.distanceLogMar, p.sign, fitParams)
+        predictSphFromWeights(p.distanceLogMar, p.sign, fitParams, p.distanceCm)
       ),
       distanceLogMar: p.distanceLogMar,
       sign: p.sign,

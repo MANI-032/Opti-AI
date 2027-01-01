@@ -234,6 +234,17 @@ function RemoteControllerInner() {
     stageState.stage !== "waiting" &&
     stageState.stage !== "complete";
 
+  // Vibrate gently once when host reports a live guardrail pause
+  const prevGuardrailPausedRef = useRef(false);
+  useEffect(() => {
+    if (stageState.guardrailPaused && !prevGuardrailPausedRef.current) {
+      if (typeof navigator !== "undefined" && navigator.vibrate) {
+        navigator.vibrate([80, 40, 80]);
+      }
+    }
+    prevGuardrailPausedRef.current = Boolean(stageState.guardrailPaused);
+  }, [stageState.guardrailPaused]);
+
   // Speak stage prompt on `/remote` whenever stage transitions while Spoken Guide is ON
   const prevRemoteStageKeyRef = useRef("");
   useEffect(() => {
@@ -438,6 +449,15 @@ function RemoteControllerInner() {
             <p className="mt-1 text-sm text-slate-300">{stageState.instruction}</p>
           )}
         </div>
+
+        {stageState.guardrailPaused && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-amber-400/50 bg-amber-500/20 px-4 py-2.5 text-center text-xs font-semibold text-amber-100"
+          >
+            {stageState.guardrailCue || "Adjust your distance to resume"}
+          </div>
+        )}
 
         {voiceAllowed && (
           <>

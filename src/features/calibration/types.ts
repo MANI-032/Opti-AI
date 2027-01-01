@@ -50,6 +50,10 @@ export interface CalibrationData {
   screen: ScreenCalibration;
   telemetryMode: TelemetryMode;
   targetDistanceCm: number;
+  /** Auto-locked clinical test distance computed strictly from calibrated screen density. */
+  lockedTestDistanceCm?: number;
+  /** True only if user opened "Advanced: Small Room Override" and lowered the locked distance. */
+  distanceOverrideActive?: boolean;
   /** Manual tape-measured viewing distance used only in manual-fallback mode. */
   manualDistanceCm: number;
   focal: FocalCalibration;
@@ -99,6 +103,6 @@ export interface VisionTelemetryState {
 }
 
 export const TARGET_DISTANCE_OPTIONS_CM = [80, 100, 150, 200, 300] as const;
-export const DEFAULT_TARGET_DISTANCE_CM = 100;
+export const DEFAULT_TARGET_DISTANCE_CM = 160;
 export const DISTANCE_TOLERANCE_RATIO = 0.12;
 export const REFERENCE_LOCK_DISTANCE_CM = 50;

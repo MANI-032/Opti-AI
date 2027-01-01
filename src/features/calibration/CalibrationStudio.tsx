@@ -16,6 +16,7 @@ import {
   type RedFlagSymptoms,
 } from "@/features/safety/RedFlagTriage";
 import type { OptotypeKind } from "@/lib/optics/crowding";
+import { computeLockedTestDistanceCm } from "@/lib/optics";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { RemotePairingModal } from "@/features/remote/RemotePairingModal";
 import { useRemoteController } from "@/features/remote/useRemoteController";
@@ -50,12 +51,25 @@ export function CalibrationStudio({
     loadFocalCalibration()
   );
   const [telemetryMode, setTelemetryMode] = useState<TelemetryMode>("webcam");
-  const [targetDistanceCm, setTargetDistanceCm] = useState<number>(
-    () => loadPreferences()?.targetDistanceCm ?? DEFAULT_TARGET_DISTANCE_CM
-  );
-  const [manualDistanceCm, setManualDistanceCm] = useState<number>(
-    () => loadPreferences()?.manualDistanceCm ?? DEFAULT_TARGET_DISTANCE_CM
-  );
+  const [distanceOverrideActive, setDistanceOverrideActive] = useState(false);
+  const [lockedDistanceCm, setLockedDistanceCm] = useState<number>(() => {
+    const sc = loadScreenCalibration();
+    return sc
+      ? computeLockedTestDistanceCm(sc.physicalPixelsPerMm, sc.diagonalInches)
+      : DEFAULT_TARGET_DISTANCE_CM;
+  });
+  const [targetDistanceCm, setTargetDistanceCm] = useState<number>(() => {
+    const sc = loadScreenCalibration();
+    return sc
+      ? computeLockedTestDistanceCm(sc.physicalPixelsPerMm, sc.diagonalInches)
+      : DEFAULT_TARGET_DISTANCE_CM;
+  });
+  const [manualDistanceCm, setManualDistanceCm] = useState<number>(() => {
+    const sc = loadScreenCalibration();
+    return sc
+      ? computeLockedTestDistanceCm(sc.physicalPixelsPerMm, sc.diagonalInches)
+      : loadPreferences()?.manualDistanceCm ?? DEFAULT_TARGET_DISTANCE_CM;
+  });
   const [includeContrast, setIncludeContrast] = useState(true);
   const [includeAstigmatism, setIncludeAstigmatism] = useState(true);
   const [includeRefraction, setIncludeRefraction] = useState(true);
@@ -91,6 +105,14 @@ export function CalibrationStudio({
 
   const handleScreenConfirm = (screen: ScreenCalibration) => {
     setScreenCal(screen);
+    const autoLocked = computeLockedTestDistanceCm(
+      screen.physicalPixelsPerMm,
+      screen.diagonalInches
+    );
+    setLockedDistanceCm(autoLocked);
+    setTargetDistanceCm(autoLocked);
+    setManualDistanceCm(autoLocked);
+    setDistanceOverrideActive(false);
     setStep(2);
   };
 
@@ -106,7 +128,7 @@ export function CalibrationStudio({
     if (!screenCal) return;
     const resolvedDistance =
       telemetryMode === "manual-fallback"
-        ? Math.max(40, Math.min(300, manualDistanceCm || DEFAULT_TARGET_DISTANCE_CM))
+        ? Math.max(40, Math.min(300, manualDistanceCm || lockedDistanceCm))
         : targetDistanceCm;
 
     const focal: FocalCalibration = focalCal ?? {
@@ -120,6 +142,9 @@ export function CalibrationStudio({
       screen: screenCal,
       telemetryMode,
       targetDistanceCm: resolvedDistance,
+      lockedTestDistanceCm: lockedDistanceCm,
+      distanceOverrideActive:
+        distanceOverrideActive || resolvedDistance < lockedDistanceCm,
       manualDistanceCm: resolvedDistance,
       focal,
       ambientLightSnapshot:
@@ -171,7 +196,17 @@ export function CalibrationStudio({
             telemetryMode={telemetryMode}
             onChangeMode={setTelemetryMode}
             targetDistanceCm={targetDistanceCm}
-            onChangeTargetDistance={setTargetDistanceCm}
+            lockedDistanceCm={lockedDistanceCm}
+            distanceOverrideActive={distanceOverrideActive}
+            onChangeTargetDistance={(cm) => {
+              setTargetDistanceCm(cm);
+              setDistanceOverrideActive(cm !== lockedDistanceCm);
+            }}
+            onResetLockedDistance={() => {
+              setTargetDistanceCm(lockedDistanceCm);
+              setManualDistanceCm(lockedDistanceCm);
+              setDistanceOverrideActive(false);
+            }}
             manualDistanceCm={manualDistanceCm}
             onChangeManualDistance={setManualDistanceCm}
             includeContrast={includeContrast}

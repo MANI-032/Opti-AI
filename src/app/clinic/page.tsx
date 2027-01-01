@@ -192,6 +192,7 @@ export default function ClinicKioskPage() {
     const ageNum = Math.max(4, Math.min(110, Number(patientAge) || 28));
     const estLeft = estimateEyeDiopter({
       distanceLogMar: acuityData.leftEye.estimate.mean,
+      distanceCm,
       posteriorSd: acuityData.leftEye.estimate.sd,
       ageBracket: ageNum >= 40 ? "40-plus" : "under-40",
       manualFallback: true,
@@ -199,6 +200,7 @@ export default function ClinicKioskPage() {
     });
     const estRight = estimateEyeDiopter({
       distanceLogMar: acuityData.rightEye.estimate.mean,
+      distanceCm,
       posteriorSd: acuityData.rightEye.estimate.sd,
       ageBracket: ageNum >= 40 ? "40-plus" : "under-40",
       manualFallback: true,

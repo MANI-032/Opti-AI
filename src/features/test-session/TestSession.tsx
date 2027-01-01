@@ -33,6 +33,7 @@ import {
 import {
   DISTANCE_TOLERANCE_RATIO,
   type CalibrationData,
+  type VisionTelemetryState,
 } from "@/features/calibration/types";
 import { useVisionTelemetry } from "@/features/calibration/useVisionTelemetry";
 import { generateRemoteSessionId } from "@/features/remote/sessionBus";
@@ -57,6 +58,8 @@ import type {
 
 interface TestSessionProps {
   calibration: CalibrationData;
+  /** Optional persistent telemetry lifted by parent so camera never restarts across stages. */
+  sharedTelemetry?: VisionTelemetryState | null;
   onRemoteSessionChange?: (sessionId: string) => void;
   onComplete: (data: CompletedSessionData) => void;
   onAbort: () => void;
@@ -116,6 +119,7 @@ function finalizeCompliance(acc: ComplianceAccumulator): TelemetryComplianceStat
 
 export function TestSession({
   calibration,
+  sharedTelemetry = null,
   onRemoteSessionChange,
   onComplete,
   onAbort,
@@ -198,11 +202,12 @@ export function TestSession({
     return () => window.removeEventListener("resize", syncDpr);
   }, []);
 
-  const { videoRef, telemetry } = useVisionTelemetry({
-    enabled: isWebcamMode,
+  const { videoRef, telemetry: localTelemetry } = useVisionTelemetry({
+    enabled: isWebcamMode && !sharedTelemetry,
     calibratedFocal: calibration.focal.referenceLocked ? calibration.focal : null,
     monitoredEye: isTesting ? activeEye : "both",
   });
+  const telemetry = sharedTelemetry ?? localTelemetry;
 
   const guardrailActive = isTesting && isWebcamMode && telemetry.status === "ready";
   const activePauseReason: PauseReason = guardrailActive ? pauseReason : null;
@@ -300,6 +305,7 @@ export function TestSession({
     (eye: TestedEye) => {
       const engine = new QuestEngine({
         enableJitter: true,
+        maxLogMar: 1.5,
         minStimulusLogMar: minRenderableLogMar,
       });
       questRef.current = engine;
@@ -444,6 +450,17 @@ export function TestSession({
 
   const maxTrials = DEFAULT_QUEST_CONFIG.maxTrials;
 
+  const remoteGuardrailCue =
+    activePauseReason === "too-close" && telemetry.distanceCm !== null
+      ? `Step back ${Math.max(1, Math.round(calibration.targetDistanceCm - telemetry.distanceCm))} cm`
+      : activePauseReason === "too-far" && telemetry.distanceCm !== null
+        ? `Move closer ${Math.max(1, Math.round(telemetry.distanceCm - calibration.targetDistanceCm))} cm`
+        : activePauseReason === "squinting"
+          ? "Relax your eyes — avoid squinting"
+          : activePauseReason === "no-face"
+            ? "Center your face in the webcam"
+            : undefined;
+
   const remoteStageState: RemoteStageState = useMemo(() => {
     if (stage === "prep-left") {
       return {
@@ -461,6 +478,8 @@ export function TestSession({
         instruction: t.test.remoteAcuityInst,
         progress: `Trial ${Math.min(trialCount + 1, maxTrials)} / ${maxTrials}`,
         lang,
+        guardrailPaused: Boolean(activePauseReason),
+        guardrailCue: remoteGuardrailCue,
       };
     }
     if (stage === "prep-right") {
@@ -478,8 +497,10 @@ export function TestSession({
       instruction: t.test.remoteAcuityInst,
       progress: `Trial ${Math.min(trialCount + 1, maxTrials)} / ${maxTrials}`,
       lang,
+      guardrailPaused: Boolean(activePauseReason),
+      guardrailCue: remoteGuardrailCue,
     };
-  }, [stage, trialCount, maxTrials, lang, t]);
+  }, [stage, trialCount, maxTrials, lang, t, activePauseReason, remoteGuardrailCue]);
 
   // Wireless Phone-as-Remote control (Supabase Realtime + SSE fallback)
   const { phoneConnected: remotePhoneConnected } = useRemoteController({
@@ -574,7 +595,7 @@ export function TestSession({
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-white text-slate-900">
       {/* Keep live video mounted continuously so browsers decode frames uninterruptedly */}
-      {isWebcamMode && (
+      {isWebcamMode && !sharedTelemetry && (
         <video
           ref={videoRef}
           autoPlay

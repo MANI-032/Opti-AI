@@ -91,7 +91,7 @@ export default function AboutSciencePage() {
           {/* Live Platform Stats Strip */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              ["133", "Automated Optical Tests"],
+              ["135", "Automated Optical Tests"],
               ["17", "Live Production Routes"],
               ["3", "Languages (EN · TE · HI)"],
               ["0", "Server Video Uploads"],

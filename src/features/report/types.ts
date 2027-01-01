@@ -47,6 +47,10 @@ export interface StoredSession {
   createdAt: string;
   telemetryMode: TelemetryMode;
   targetDistanceCm: number;
+  /** Auto-locked optimal viewing distance calculated from calibrated screen size. */
+  lockedTestDistanceCm?: number;
+  /** Real mean webcam-measured viewing distance observed during OS/OD acuity trials. */
+  actualMeanDistanceCm?: number | null;
   pixelsPerMm: number;
   calibratedDpr: number;
   calibrationMethod?: "card" | "screen-diagonal";

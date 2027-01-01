@@ -371,3 +371,41 @@ export function getRecommendedDistanceCm(
   const distanceCm = distanceMm / 10;
   return Math.max(60, Math.ceil(distanceCm / 10) * 10);
 }
+
+/**
+ * Automatically computes and locks the optimal clinical viewing distance (in cm,
+ * rounded to clean 10 cm increments) from calibrated screen pixel density and
+ * optional physical diagonal size:
+ * - Phones (<= 8.5"): clamped to [60, 100] cm.
+ * - Laptops / Desktops: enforces at least 160 cm (clinical myopia-accuracy floor)
+ *   or Nyquist pixel floor (whichever is greater), capped at 250 cm.
+ */
+export function computeLockedTestDistanceCm(
+  physicalPixelsPerMm: number,
+  diagonalInches?: number | null
+): number {
+  assertFinite(physicalPixelsPerMm, "physicalPixelsPerMm");
+  if (physicalPixelsPerMm <= 0) {
+    throw new RangeError(`physicalPixelsPerMm must be > 0, received ${physicalPixelsPerMm}`);
+  }
+
+  const nyquistCm = getRecommendedDistanceCm(
+    physicalPixelsPerMm,
+    0,
+    MIN_STROKE_PHYSICAL_PX
+  );
+
+  const isPhone =
+    typeof diagonalInches === "number" &&
+    Number.isFinite(diagonalInches) &&
+    diagonalInches > 0 &&
+    diagonalInches <= 8.5;
+
+  if (isPhone) {
+    return Math.max(60, Math.min(100, Math.ceil(nyquistCm / 10) * 10));
+  }
+
+  const clinicalFloorCm = 160;
+  const locked = Math.max(clinicalFloorCm, nyquistCm);
+  return Math.min(250, Math.ceil(locked / 10) * 10);
+}

@@ -170,6 +170,7 @@ export function buildClinicalPdfDocument(
     session.diopterLeft ??
     estimateEyeDiopter({
       distanceLogMar: session.leftEye.estimate.mean,
+      distanceCm: session.actualMeanDistanceCm ?? session.targetDistanceCm,
       posteriorSd: session.leftEye.estimate.sd,
       duochrome: session.duochromeResult?.leftEye,
       nearLogMar: session.nearVisionResult?.nearLogMar,
@@ -185,6 +186,7 @@ export function buildClinicalPdfDocument(
     session.diopterRight ??
     estimateEyeDiopter({
       distanceLogMar: session.rightEye.estimate.mean,
+      distanceCm: session.actualMeanDistanceCm ?? session.targetDistanceCm,
       posteriorSd: session.rightEye.estimate.sd,
       duochrome: session.duochromeResult?.rightEye,
       nearLogMar: session.nearVisionResult?.nearLogMar,
@@ -588,6 +590,7 @@ export async function downloadClinicalPdf(
         session.diopterLeft ??
         estimateEyeDiopter({
           distanceLogMar: session.leftEye.estimate.mean,
+          distanceCm: session.actualMeanDistanceCm ?? session.targetDistanceCm,
           posteriorSd: session.leftEye.estimate.sd,
           duochrome: session.duochromeResult?.leftEye,
           nearLogMar: session.nearVisionResult?.nearLogMar,
@@ -602,6 +605,7 @@ export async function downloadClinicalPdf(
         session.diopterRight ??
         estimateEyeDiopter({
           distanceLogMar: session.rightEye.estimate.mean,
+          distanceCm: session.actualMeanDistanceCm ?? session.targetDistanceCm,
           posteriorSd: session.rightEye.estimate.sd,
           duochrome: session.duochromeResult?.rightEye,
           nearLogMar: session.nearVisionResult?.nearLogMar,

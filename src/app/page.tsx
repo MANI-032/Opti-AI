@@ -69,6 +69,7 @@ import { AstigmatismDial } from "@/features/astigmatism/AstigmatismDial";
 import type { AstigmatismResult } from "@/features/astigmatism/astigmatismMath";
 import { CalibrationStudio } from "@/features/calibration/CalibrationStudio";
 import type { CalibrationData } from "@/features/calibration/types";
+import { useVisionTelemetry } from "@/features/calibration/useVisionTelemetry";
 import { ColorVisionTest } from "@/features/color-vision/ColorVisionTest";
 import type { ColorVisionResult } from "@/features/color-vision/plateGenerator";
 import { ContrastTest } from "@/features/contrast/ContrastTest";
@@ -244,8 +245,20 @@ export default function HomePage() {
       acuityData.rightEye
     );
 
+    const leftMean = acuityData.leftEye.compliance.meanDistanceCm;
+    const rightMean = acuityData.rightEye.compliance.meanDistanceCm;
+    const validMeans = [leftMean, rightMean].filter(
+      (d): d is number => typeof d === "number" && Number.isFinite(d) && d > 0
+    );
+    const actualMeanDistanceCm =
+      validMeans.length > 0
+        ? Math.round((validMeans.reduce((a, b) => a + b, 0) / validMeans.length) * 10) / 10
+        : null;
+    const effectiveDistanceCm = actualMeanDistanceCm ?? calibration.targetDistanceCm;
+
     const rawLeft = estimateEyeDiopter({
       distanceLogMar: acuityData.leftEye.estimate.mean,
+      distanceCm: effectiveDistanceCm,
       posteriorSd: acuityData.leftEye.estimate.sd,
       duochrome: duochromeResult?.leftEye,
       nearLogMar: nearVisionResult?.nearLogMar,
@@ -259,7 +272,8 @@ export default function HomePage() {
       rawLeft,
       acuityData.leftEye.estimate.mean,
       activeWeights,
-      personalOffsets.osOffsetD
+      personalOffsets.osOffsetD,
+      effectiveDistanceCm
     );
     const diopterLeft = calLeft.wasAdjusted
       ? {
@@ -271,6 +285,7 @@ export default function HomePage() {
 
     const rawRight = estimateEyeDiopter({
       distanceLogMar: acuityData.rightEye.estimate.mean,
+      distanceCm: effectiveDistanceCm,
       posteriorSd: acuityData.rightEye.estimate.sd,
       duochrome: duochromeResult?.rightEye,
       nearLogMar: nearVisionResult?.nearLogMar,
@@ -284,7 +299,8 @@ export default function HomePage() {
       rawRight,
       acuityData.rightEye.estimate.mean,
       activeWeights,
-      personalOffsets.odOffsetD
+      personalOffsets.odOffsetD,
+      effectiveDistanceCm
     );
     const diopterRight = calRight.wasAdjusted
       ? {
@@ -299,6 +315,8 @@ export default function HomePage() {
       createdAt: acuityData.completedAt,
       telemetryMode: calibration.telemetryMode,
       targetDistanceCm: calibration.targetDistanceCm,
+      lockedTestDistanceCm: calibration.lockedTestDistanceCm ?? calibration.targetDistanceCm,
+      actualMeanDistanceCm,
       pixelsPerMm: calibration.screen.pixelsPerMm,
       calibratedDpr: calibration.screen.calibratedDpr,
       calibrationMethod: calibration.screen.calibrationMethod ?? "card",
@@ -470,12 +488,42 @@ export default function HomePage() {
     view === "amsler" ||
     view === "color";
 
+  const isDistanceGuardedStage =
+    view === "testing" ||
+    view === "duochrome" ||
+    view === "near" ||
+    view === "contrast" ||
+    view === "astigmatism";
+
+  const persistentWebcamEnabled =
+    isDistanceGuardedStage && calibration?.telemetryMode === "webcam";
+
+  // Single persistent MediaPipe stream across OS -> OD -> Duochrome -> Near -> Contrast -> Astigmatism
+  const { videoRef: persistentVideoRef, telemetry: persistentTelemetryState } =
+    useVisionTelemetry({
+      enabled: persistentWebcamEnabled,
+      calibratedFocal: calibration?.focal.referenceLocked ? calibration.focal : null,
+      monitoredEye: "both",
+    });
+
   if (isFullscreenFlow) {
     return (
       <div className="clinical-light-room min-h-screen bg-white text-slate-900">
+        {persistentWebcamEnabled && (
+          <video
+            ref={persistentVideoRef}
+            autoPlay
+            playsInline
+            muted
+            aria-hidden="true"
+            className="pointer-events-none fixed left-0 top-0 h-px w-px opacity-0"
+          />
+        )}
+
         {view === "testing" && calibration && (
           <TestSession
             calibration={calibration}
+            sharedTelemetry={persistentWebcamEnabled ? persistentTelemetryState : null}
             onRemoteSessionChange={(newId) =>
               setCalibration((prev) => (prev ? { ...prev, remoteSessionId: newId } : prev))
             }
@@ -490,6 +538,9 @@ export default function HomePage() {
         {view === "duochrome" && pendingAcuity && (
           <DuochromeTest
             remoteSessionId={calibration?.remoteSessionId ?? null}
+            targetDistanceCm={calibration?.targetDistanceCm ?? 160}
+            telemetry={persistentWebcamEnabled ? persistentTelemetryState : null}
+            webcamEnabled={persistentWebcamEnabled}
             onComplete={(res) => {
               setPendingDuochrome(res);
               advanceAfter("duochrome", { duochrome: res });
@@ -504,6 +555,7 @@ export default function HomePage() {
         {view === "near" && calibration && pendingAcuity && (
           <NearVisionTest
             calibration={calibration}
+            telemetry={persistentWebcamEnabled ? persistentTelemetryState : null}
             onComplete={(res) => {
               setPendingNear(res);
               advanceAfter("near", { near: res });
@@ -518,6 +570,7 @@ export default function HomePage() {
         {view === "contrast" && calibration && pendingAcuity && (
           <ContrastTest
             calibration={calibration}
+            telemetry={persistentWebcamEnabled ? persistentTelemetryState : null}
             worseEyeLogMar={Math.max(
               pendingAcuity.leftEye.estimate.mean,
               pendingAcuity.rightEye.estimate.mean
@@ -536,6 +589,9 @@ export default function HomePage() {
         {view === "astigmatism" && pendingAcuity && (
           <AstigmatismDial
             remoteSessionId={calibration?.remoteSessionId ?? null}
+            targetDistanceCm={calibration?.targetDistanceCm ?? 160}
+            telemetry={persistentWebcamEnabled ? persistentTelemetryState : null}
+            webcamEnabled={persistentWebcamEnabled}
             onComplete={(res) => {
               setPendingAstigmatism(res);
               advanceAfter("astigmatism", { astigmatism: res });
@@ -720,7 +776,7 @@ export default function HomePage() {
 
                   {/* Refined Monospace Clinical Trust Strip */}
                   <div className="mt-6 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-mono text-[11px] font-medium text-[#CBD5E1]">
-                    <span>133 Optical Tests</span>
+                    <span>135 Optical Tests</span>
                     <span className="text-white/25">·</span>
                     <span>Bayesian QUEST</span>
                     <span className="text-white/25">·</span>

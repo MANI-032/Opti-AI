@@ -25,6 +25,10 @@ export interface RemoteStageState {
   astigmatismSelected?: number[];
   /** Synced UI language so switching EN/తెలుగు/हिंदी on the host updates `/remote` live. */
   lang?: "en" | "te" | "hi";
+  /** True when the host's live webcam guardrail pauses the active test stage. */
+  guardrailPaused?: boolean;
+  /** Short cue displayed on the phone while paused (e.g. "Step back 35 cm"). */
+  guardrailCue?: string;
 }
 
 export type RemoteDirectionValue = "up" | "down" | "left" | "right" | "skip";
@@ -159,6 +163,13 @@ export function sanitizeRemoteStageState(input: unknown): RemoteStageState | nul
 
   if (obj.lang === "en" || obj.lang === "te" || obj.lang === "hi") {
     state.lang = obj.lang;
+  }
+
+  if (typeof obj.guardrailPaused === "boolean") {
+    state.guardrailPaused = obj.guardrailPaused;
+  }
+  if (typeof obj.guardrailCue === "string" && obj.guardrailCue.trim()) {
+    state.guardrailCue = obj.guardrailCue.trim().slice(0, 80);
   }
 
   return state;

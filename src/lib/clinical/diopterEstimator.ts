@@ -78,6 +78,8 @@ export interface EyeDiopterEstimate {
 
 export interface EstimateEyeDiopterInput {
   distanceLogMar: number;
+  /** Actual mean or locked viewing distance in cm for finite-distance vergence (+1/d). */
+  distanceCm?: number | null;
   posteriorSd?: number;
   duochrome?: DuochromeChoice | null;
   nearLogMar?: number | null;
@@ -144,6 +146,31 @@ export function logMarToDefocusMagnitudeD(logMar: number): number {
   const last = DEFOCUS_ANCHORS[DEFOCUS_ANCHORS.length - 1] ?? [1.3, 4.5];
   const formulaDelta = 0.38 * (Math.pow(10, logMar) - Math.pow(10, last[0]));
   return Math.min(8.0, last[1] + Math.max(0, formulaDelta * 0.45));
+}
+
+/**
+ * Computes finite-distance optical vergence relief (+1 / dMeters) supplied by
+ * a screen at viewing distance `distanceCm`, smoothly ramped between 0.06 and
+ * 0.18 LogMAR so sharp 0.00–0.05 LogMAR eyes stay at 0.00 D.
+ */
+export function computeVergenceCorrectionD(
+  distanceCm: number | null | undefined,
+  distanceLogMar: number
+): number {
+  if (
+    distanceCm === null ||
+    distanceCm === undefined ||
+    !Number.isFinite(distanceCm) ||
+    distanceCm <= 0 ||
+    !Number.isFinite(distanceLogMar) ||
+    distanceLogMar <= 0.06
+  ) {
+    return 0;
+  }
+  const distanceMeters = distanceCm / 100;
+  const rawVergenceD = Math.min(2.5, 1 / distanceMeters);
+  const ramp = Math.max(0, Math.min(1, (distanceLogMar - 0.06) / (0.18 - 0.06)));
+  return rawVergenceD * ramp;
 }
 
 function estimateNearAddDiopter(
@@ -248,6 +275,7 @@ export function estimateEyeDiopter(
 ): EyeDiopterEstimate {
   const {
     distanceLogMar,
+    distanceCm = null,
     posteriorSd = 0.04,
     duochrome = null,
     nearLogMar = null,
@@ -316,10 +344,6 @@ export function estimateEyeDiopter(
     };
   }
 
-  const rawMag = logMarToDefocusMagnitudeD(distanceLogMar);
-  const snappedMag = Math.max(0.25, roundToQuarterDiopter(rawMag));
-  const isOpenEndedPlus = distanceLogMar >= 1.2;
-
   const { sign, confidence, basis } = resolveRefractiveSign({
     distanceLogMar,
     duochrome,
@@ -327,6 +351,15 @@ export function estimateEyeDiopter(
     ageBracket,
     blurSymptom,
   });
+
+  // Finite-distance optical vergence (+1/d) cancels myopia during screen testing,
+  // so add it back smoothly when resolving a myopic (−) estimate.
+  const vergenceD =
+    sign === -1 ? computeVergenceCorrectionD(distanceCm, distanceLogMar) : 0;
+  const baseDefocusMag = logMarToDefocusMagnitudeD(distanceLogMar);
+  const rawMag = Math.min(10.0, baseDefocusMag + vergenceD);
+  const snappedMag = Math.max(0.25, roundToQuarterDiopter(rawMag));
+  const isOpenEndedPlus = distanceLogMar >= 1.2 && rawMag >= 3.75;
 
   const sphDiopter = roundToQuarterDiopter(sign * snappedMag);
 

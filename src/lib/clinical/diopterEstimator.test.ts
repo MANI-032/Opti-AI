@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeVergenceCorrectionD,
   estimateEyeDiopter,
   formatDiopter,
   logMarToDefocusMagnitudeD,
@@ -127,5 +128,59 @@ describe("research-backed diopter estimator", () => {
     expect(highHyperopia.sign).toBe(1);
     expect(highHyperopia.sphDiopter).toBeGreaterThan(3.5);
     expect(highHyperopia.formattedSph).toContain("+");
+  });
+
+  it("applies finite-distance optical vergence (+1/d) accurately for myopia without affecting sharp eyes", () => {
+    // Sharp eyes never receive false minus power from vergence relief
+    expect(computeVergenceCorrectionD(80, 0.0)).toBe(0);
+    expect(computeVergenceCorrectionD(160, 0.05)).toBe(0);
+    expect(computeVergenceCorrectionD(80, 0.25)).toBeCloseTo(1.25, 4);
+    expect(computeVergenceCorrectionD(160, 0.25)).toBeCloseTo(0.625, 4);
+
+    // -4.00 D myopic eye tested at 80 cm (~0.85–1.00 LogMAR residual blur) -> -3.50 to -4.25 D
+    const realMinus4At80 = estimateEyeDiopter({
+      distanceLogMar: 0.92,
+      distanceCm: 80,
+      duochrome: "red",
+      blurSymptom: "far",
+    });
+    expect(realMinus4At80.sphDiopter).toBeLessThanOrEqual(-3.5);
+    expect(realMinus4At80.sphDiopter).toBeGreaterThanOrEqual(-4.25);
+
+    // -4.00 D myopic eye tested at 160 cm (~1.05–1.12 LogMAR residual blur) -> -3.75 to -4.25 D
+    const realMinus4At160 = estimateEyeDiopter({
+      distanceLogMar: 1.08,
+      distanceCm: 160,
+      duochrome: "red",
+      blurSymptom: "far",
+    });
+    expect(realMinus4At160.sphDiopter).toBeLessThanOrEqual(-3.75);
+    expect(realMinus4At160.sphDiopter).toBeGreaterThanOrEqual(-4.25);
+
+    // -1.50 D mild myopic eye at 160 cm (~0.30 LogMAR) -> -1.25 to -1.75 D
+    const mildMinusAt160 = estimateEyeDiopter({
+      distanceLogMar: 0.3,
+      distanceCm: 160,
+      duochrome: "red",
+      blurSymptom: "far",
+    });
+    expect(mildMinusAt160.sphDiopter).toBeLessThanOrEqual(-1.25);
+    expect(mildMinusAt160.sphDiopter).toBeGreaterThanOrEqual(-1.75);
+
+    // +2.00 D hyperopic eye at 160 cm -> NOT shifted by minus vergence
+    const hyperAt160 = estimateEyeDiopter({
+      distanceLogMar: 0.7,
+      distanceCm: 160,
+      duochrome: "green",
+      blurSymptom: "near",
+    });
+    expect(hyperAt160.sphDiopter).toBe(2.0);
+
+    // 0.00 D normal eye at 160 cm -> stays 0.00 D
+    const clearAt160 = estimateEyeDiopter({
+      distanceLogMar: 0.0,
+      distanceCm: 160,
+    });
+    expect(clearAt160.sphDiopter).toBe(0);
   });
 });

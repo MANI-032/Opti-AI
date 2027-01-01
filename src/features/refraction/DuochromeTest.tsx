@@ -8,11 +8,20 @@ import type {
 } from "@/lib/clinical/diopterEstimator";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { useVoiceGuide } from "@/lib/audio/useVoiceGuide";
+import {
+  DISTANCE_TOLERANCE_RATIO,
+  type VisionTelemetryState,
+} from "@/features/calibration/types";
+import { GuardrailOverlay } from "@/features/test-session/GuardrailOverlay";
+import { useStageGuardrail } from "@/features/test-session/useStageGuardrail";
 import { useRemoteController } from "@/features/remote/useRemoteController";
 import type { RemoteStageState } from "@/features/remote/types";
 
 interface DuochromeTestProps {
   remoteSessionId?: string | null;
+  targetDistanceCm?: number;
+  telemetry?: VisionTelemetryState | null;
+  webcamEnabled?: boolean;
   onComplete: (result: DuochromeResult) => void;
   onSkipStage: () => void;
 }
@@ -37,6 +46,9 @@ function DuochromeTarget() {
 
 export function DuochromeTest({
   remoteSessionId = null,
+  targetDistanceCm = 160,
+  telemetry = null,
+  webcamEnabled = false,
   onComplete,
   onSkipStage,
 }: DuochromeTestProps) {
@@ -44,6 +56,24 @@ export function DuochromeTest({
   const voiceGuide = useVoiceGuide(lang);
   const [eye, setEye] = useState<"left" | "right">("left");
   const [leftChoice, setLeftChoice] = useState<DuochromeChoice | null>(null);
+
+  const minAllowedCm = targetDistanceCm * (1 - DISTANCE_TOLERANCE_RATIO);
+  const maxAllowedCm = targetDistanceCm * (1 + DISTANCE_TOLERANCE_RATIO);
+  const guardrail = useStageGuardrail({
+    enabled: webcamEnabled,
+    telemetry,
+    targetDistanceCm,
+    minAllowedCm,
+    maxAllowedCm,
+  });
+
+  useEffect(() => {
+    if (!voiceGuide.enabled || !guardrail.pauseReason) return;
+    if (guardrail.pauseReason === "too-close") voiceGuide.speakCue("distance-close", { isNudge: true });
+    else if (guardrail.pauseReason === "too-far") voiceGuide.speakCue("distance-far", { isNudge: true });
+    else if (guardrail.pauseReason === "squinting") voiceGuide.speakCue("squint", { isNudge: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guardrail.pauseReason, voiceGuide.enabled]);
 
   useEffect(() => {
     if (voiceGuide.enabled && eye === "left") {
@@ -54,6 +84,7 @@ export function DuochromeTest({
 
   const choose = useCallback(
     (choice: DuochromeChoice) => {
+      if (guardrail.pauseReason !== null && choice !== "skipped") return;
       if (eye === "left") {
         setLeftChoice(choice);
         setEye("right");
@@ -65,7 +96,7 @@ export function DuochromeTest({
         });
       }
     },
-    [eye, leftChoice, onComplete]
+    [eye, leftChoice, onComplete, guardrail.pauseReason]
   );
 
   const remoteStageState: RemoteStageState = useMemo(
@@ -75,8 +106,10 @@ export function DuochromeTest({
       instruction: t.duochrome.title,
       progress: eye === "left" ? "Eye 1 / 2" : "Eye 2 / 2",
       lang,
+      guardrailPaused: Boolean(guardrail.pauseReason),
+      guardrailCue: guardrail.remoteCue,
     }),
-    [eye, lang, t]
+    [eye, lang, t, guardrail.pauseReason, guardrail.remoteCue]
   );
 
   useRemoteController({
@@ -129,6 +162,16 @@ export function DuochromeTest({
       </div>
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 py-6 text-center">
+        {guardrail.pauseReason ? (
+          <GuardrailOverlay
+            reason={guardrail.pauseReason}
+            liveDistanceCm={guardrail.liveDistanceCm}
+            targetDistanceCm={targetDistanceCm}
+            minAllowedCm={minAllowedCm}
+            maxAllowedCm={maxAllowedCm}
+          />
+        ) : (
+        <>
         <p className="text-xs font-semibold uppercase tracking-widest text-teal-700">
           {t.duochrome.eyebrow}
         </p>
@@ -189,6 +232,8 @@ export function DuochromeTest({
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
+        </>
+        )}
       </main>
     </div>
   );

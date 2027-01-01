@@ -16,7 +16,12 @@ import {
   randomOrientation,
   type Orientation,
 } from "@/lib/psychophysics/quest";
-import type { CalibrationData } from "@/features/calibration/types";
+import type {
+  CalibrationData,
+  VisionTelemetryState,
+} from "@/features/calibration/types";
+import { GuardrailOverlay } from "@/features/test-session/GuardrailOverlay";
+import { useStageGuardrail } from "@/features/test-session/useStageGuardrail";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { useVoiceGuide } from "@/lib/audio/useVoiceGuide";
 import { useRemoteController } from "@/features/remote/useRemoteController";
@@ -29,22 +34,42 @@ import {
 
 interface NearVisionTestProps {
   calibration: CalibrationData;
+  telemetry?: VisionTelemetryState | null;
   onComplete: (result: NearVisionResult) => void;
   onSkipStage: () => void;
 }
 
 const NEAR_DISTANCE_CM = 40;
+const NEAR_MIN_ALLOWED_CM = 32;
+const NEAR_MAX_ALLOWED_CM = 50;
 const NEAR_TRIALS = 6;
 const MAX_NEAR_LOGMAR = 0.9;
 
 export function NearVisionTest({
   calibration,
+  telemetry = null,
   onComplete,
   onSkipStage,
 }: NearVisionTestProps) {
   const { lang, t } = useLanguage();
   const voiceGuide = useVoiceGuide(lang);
   const [started, setStarted] = useState(false);
+
+  const guardrail = useStageGuardrail({
+    enabled: started && calibration.telemetryMode === "webcam",
+    telemetry,
+    targetDistanceCm: NEAR_DISTANCE_CM,
+    minAllowedCm: NEAR_MIN_ALLOWED_CM,
+    maxAllowedCm: NEAR_MAX_ALLOWED_CM,
+  });
+
+  useEffect(() => {
+    if (!voiceGuide.enabled || !guardrail.pauseReason) return;
+    if (guardrail.pauseReason === "too-close") voiceGuide.speakCue("distance-close", { isNudge: true });
+    else if (guardrail.pauseReason === "too-far") voiceGuide.speakCue("distance-far", { isNudge: true });
+    else if (guardrail.pauseReason === "squinting") voiceGuide.speakCue("squint", { isNudge: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guardrail.pauseReason, voiceGuide.enabled]);
 
   useEffect(() => {
     if (voiceGuide.enabled && !started) {
@@ -130,7 +155,7 @@ export function NearVisionTest({
 
   const submitTrial = useCallback(
     (resp: Orientation | null, skipped = false) => {
-      if (!started || dimmed) return;
+      if (!started || dimmed || guardrail.pauseReason !== null) return;
       const correct = !skipped && resp === orientation;
       historyRef.current.push({ logMar: clampedLogMar, correct });
 
@@ -155,7 +180,7 @@ export function NearVisionTest({
         setDimmed(false);
       }, 120);
     },
-    [started, dimmed, orientation, clampedLogMar, finalize, minNearLogMar]
+    [started, dimmed, orientation, clampedLogMar, finalize, minNearLogMar, guardrail.pauseReason]
   );
 
   useEffect(() => {
@@ -392,6 +417,17 @@ export function NearVisionTest({
             </div>
 
             {/* Always mounted with strict positive pixel size + smooth fade */}
+            {guardrail.pauseReason ? (
+              <div className="my-auto py-4">
+                <GuardrailOverlay
+                  reason={guardrail.pauseReason}
+                  liveDistanceCm={guardrail.liveDistanceCm}
+                  targetDistanceCm={NEAR_DISTANCE_CM}
+                  minAllowedCm={NEAR_MIN_ALLOWED_CM}
+                  maxAllowedCm={NEAR_MAX_ALLOWED_CM}
+                />
+              </div>
+            ) : (
             <div className="flex min-h-[220px] flex-1 items-center justify-center bg-white">
               <TumblingE
                 sizeCssPx={sizeCssPx}
@@ -399,6 +435,7 @@ export function NearVisionTest({
                 dimmed={dimmed}
               />
             </div>
+            )}
 
             <div className="space-y-2">
               <OrientationPad

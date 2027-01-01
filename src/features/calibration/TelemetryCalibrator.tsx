@@ -35,7 +35,6 @@ import {
 import {
   DISTANCE_TOLERANCE_RATIO,
   REFERENCE_LOCK_DISTANCE_CM,
-  TARGET_DISTANCE_OPTIONS_CM,
   type FocalCalibration,
   type ScreenCalibration,
   type TelemetryMode,
@@ -48,7 +47,10 @@ interface TelemetryCalibratorProps {
   telemetryMode: TelemetryMode;
   onChangeMode: (mode: TelemetryMode) => void;
   targetDistanceCm: number;
+  lockedDistanceCm?: number;
+  distanceOverrideActive?: boolean;
   onChangeTargetDistance: (cm: number) => void;
+  onResetLockedDistance?: () => void;
   manualDistanceCm: number;
   onChangeManualDistance: (cm: number) => void;
   includeContrast: boolean;
@@ -87,7 +89,10 @@ export function TelemetryCalibrator({
   telemetryMode,
   onChangeMode,
   targetDistanceCm,
+  lockedDistanceCm,
+  distanceOverrideActive = false,
   onChangeTargetDistance,
+  onResetLockedDistance,
   manualDistanceCm,
   onChangeManualDistance,
   includeContrast,
@@ -123,6 +128,8 @@ export function TelemetryCalibrator({
   const { lang, t } = useLanguage();
   const voiceGuide = useVoiceGuide(lang);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showDistanceOverride, setShowDistanceOverride] = useState(false);
+  const effectiveLockedCm = lockedDistanceCm ?? targetDistanceCm;
   const [lockMessage, setLockMessage] = useState<{
     kind: "ok" | "error";
     text: string;
@@ -426,44 +433,99 @@ export function TelemetryCalibrator({
 
         {/* Right pane: Simple Settings, Phone Remote & Optional Phase 2 Checks */}
         <div className="flex flex-col gap-3.5 lg:col-span-5">
-          {/* Distance picker shown only in Webcam mode so Manual mode never shows duplicate inputs */}
+          {/* Authoritative Auto-Locked Test Distance Card (removes unsafe 80/100 cm default chips) */}
           {telemetryMode === "webcam" && (
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-700">
-                  Test distance
-                </span>
+            <div className="rounded-xl border border-teal-200 bg-white p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+                    <Lock className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <div className="text-xs font-bold text-slate-900">
+                      Locked Distance: {targetDistanceCm} cm ({(targetDistanceCm / 100).toFixed(1)} m)
+                    </div>
+                    <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                      Auto-set from your{" "}
+                      {screenCalibration.diagonalInches
+                        ? `${screenCalibration.diagonalInches}" screen`
+                        : "calibrated screen"}{" "}
+                      ({screenCalibration.pixelsPerMm.toFixed(2)} px/mm) so letters never
+                      pixelate and myopia power stays accurate.
+                    </p>
+                  </div>
+                </div>
                 <span
-                  className={`text-[11px] font-medium ${
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                     telemetry.status !== "ready"
-                      ? "text-slate-400"
+                      ? "bg-slate-100 text-slate-500"
                       : distanceInRange && lightGood
-                        ? "text-emerald-700"
-                        : "text-amber-700"
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-amber-50 text-amber-800"
                   }`}
                 >
                   {telemetry.status !== "ready"
                     ? "Waiting…"
                     : distanceInRange
-                      ? "Distance ready"
-                      : "Adjust position"}
+                      ? "Locked ✓"
+                      : "Adjust"}
                 </span>
               </div>
-              <div className="mt-2.5 grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1">
-                {TARGET_DISTANCE_OPTIONS_CM.map((cm) => (
-                  <button
-                    key={cm}
-                    type="button"
-                    onClick={() => onChangeTargetDistance(cm)}
-                    className={`rounded-lg py-1.5 font-mono text-[11px] font-semibold transition ${
-                      targetDistanceCm === cm
-                        ? "bg-white text-teal-800 shadow-xs"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    {cm >= 200 ? `${cm / 100}m` : `${cm}`}
-                  </button>
-                ))}
+
+              <p className="mt-2.5 text-[11px] text-teal-800">
+                Tip: Pair <strong>Phone-as-Remote</strong> or enable <strong>Voice Mode (W/M/E/3)</strong> to test comfortably from {(targetDistanceCm / 100).toFixed(1)} m.
+              </p>
+
+              {/* Collapsed Small-Room Override Drawer */}
+              <div className="mt-3 border-t border-slate-100 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowDistanceOverride((v) => !v)}
+                  className="flex w-full items-center justify-between text-[11px] font-medium text-slate-500 hover:text-slate-800"
+                >
+                  <span>Advanced: Small Room Override</span>
+                  {showDistanceOverride ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                </button>
+                {showDistanceOverride && (
+                  <div className="mt-2 space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
+                    <p>
+                      <strong>Accuracy note:</strong> Testing closer than {effectiveLockedCm} cm
+                      reduces pixel resolution and increases near-vergence relief (compensated
+                      automatically, though {effectiveLockedCm} cm+ is best).
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="number"
+                        min={60}
+                        max={250}
+                        step={10}
+                        value={targetDistanceCm}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          if (Number.isFinite(val) && val >= 60 && val <= 250) {
+                            onChangeTargetDistance(Math.round(val));
+                          }
+                        }}
+                        aria-label="Small room distance override in cm"
+                        className="w-20 rounded-lg border border-amber-300 bg-white px-2 py-1 font-mono text-xs font-bold text-slate-900"
+                      />
+                      <span>cm</span>
+                      {distanceOverrideActive && onResetLockedDistance && (
+                        <button
+                          type="button"
+                          onClick={onResetLockedDistance}
+                          className="ml-auto rounded-lg border border-teal-300 bg-teal-50 px-2.5 py-1 text-[10px] font-semibold text-teal-800"
+                        >
+                          Restore {effectiveLockedCm} cm
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}

@@ -107,6 +107,7 @@ export function ScreeningReport({
     session.diopterLeft ??
     estimateEyeDiopter({
       distanceLogMar: session.leftEye.estimate.mean,
+      distanceCm: session.actualMeanDistanceCm ?? session.targetDistanceCm,
       posteriorSd: session.leftEye.estimate.sd,
       duochrome: duochromeResult?.leftEye,
       nearLogMar: nearVisionResult?.nearLogMar,
@@ -121,6 +122,7 @@ export function ScreeningReport({
     session.diopterRight ??
     estimateEyeDiopter({
       distanceLogMar: session.rightEye.estimate.mean,
+      distanceCm: session.actualMeanDistanceCm ?? session.targetDistanceCm,
       posteriorSd: session.rightEye.estimate.sd,
       duochrome: duochromeResult?.rightEye,
       nearLogMar: nearVisionResult?.nearLogMar,
@@ -875,10 +877,16 @@ export function ScreeningReport({
                     const isCurrent = item.id === session.id;
                     const rEst =
                       item.diopterRight ??
-                      estimateEyeDiopter({ distanceLogMar: item.rightEye.estimate.mean });
+                      estimateEyeDiopter({
+                        distanceLogMar: item.rightEye.estimate.mean,
+                        distanceCm: item.actualMeanDistanceCm ?? item.targetDistanceCm,
+                      });
                     const lEst =
                       item.diopterLeft ??
-                      estimateEyeDiopter({ distanceLogMar: item.leftEye.estimate.mean });
+                      estimateEyeDiopter({
+                        distanceLogMar: item.leftEye.estimate.mean,
+                        distanceCm: item.actualMeanDistanceCm ?? item.targetDistanceCm,
+                      });
                     return (
                       <tr key={item.id} className={isCurrent ? "bg-teal-50/40" : "hover:bg-slate-50"}>
                         <td className="py-2.5 pr-3 font-medium text-slate-800">

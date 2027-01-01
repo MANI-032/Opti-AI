@@ -5,6 +5,7 @@ import {
   assessOptotypeResolution,
   computeCalibrationFromScreenDiagonal,
   computeCalibrationMetrics,
+  computeLockedTestDistanceCm,
   effectiveCssPixelsPerMm,
   formatLogMar,
   getMinRenderableLogMar,
@@ -162,5 +163,31 @@ describe("optical math", () => {
     expect(() => computeCalibrationFromScreenDiagonal(3.5, 1920, 1080, 1)).toThrow(RangeError);
     expect(() => computeCalibrationFromScreenDiagonal(90, 1920, 1080, 1)).toThrow(RangeError);
     expect(() => computeCalibrationFromScreenDiagonal(15.6, 0, 1080, 1)).toThrow(RangeError);
+  });
+
+  it("auto-locks optimal clinical test distances across 15.6, 13.3, 27, and 6.1 inch screens", () => {
+    // 15.6" FHD laptop (1920x1080 @ DPR 1 -> ~5.56 phys px/mm) -> locks >= 160 cm
+    const laptop156 = computeCalibrationFromScreenDiagonal(15.6, 1920, 1080, 1);
+    const d156 = computeLockedTestDistanceCm(laptop156.physicalPixelsPerMm, 15.6);
+    expect(d156).toBeGreaterThanOrEqual(150);
+    expect(d156).toBeLessThanOrEqual(200);
+    expect(d156 % 10).toBe(0);
+
+    // 13.3" Retina laptop (1440x900 @ DPR 2 -> ~10.0 phys px/mm) -> locks to 160 cm myopia floor
+    const laptop133 = computeCalibrationFromScreenDiagonal(13.3, 1440, 900, 2);
+    const d133 = computeLockedTestDistanceCm(laptop133.physicalPixelsPerMm, 13.3);
+    expect(d133).toBe(160);
+
+    // 27" monitor low PPI (1920x1080 @ DPR 1 -> ~3.21 phys px/mm) -> clamped <= 250 cm
+    const monitor27 = computeCalibrationFromScreenDiagonal(27, 1920, 1080, 1);
+    const d27 = computeLockedTestDistanceCm(monitor27.physicalPixelsPerMm, 27);
+    expect(d27).toBeGreaterThanOrEqual(160);
+    expect(d27).toBeLessThanOrEqual(250);
+
+    // 6.1" smartphone (390x844 @ DPR 3 -> ~18 phys px/mm) -> clamped <= 100 cm
+    const phone61 = computeCalibrationFromScreenDiagonal(6.1, 390, 844, 3);
+    const d61 = computeLockedTestDistanceCm(phone61.physicalPixelsPerMm, 6.1);
+    expect(d61).toBeGreaterThanOrEqual(60);
+    expect(d61).toBeLessThanOrEqual(100);
   });
 });

@@ -22,7 +22,14 @@ import {
   randomOrientation,
   type Orientation,
 } from "@/lib/psychophysics/quest";
-import type { CalibrationData } from "@/features/calibration/types";
+import {
+  DISTANCE_TOLERANCE_RATIO,
+  type CalibrationData,
+  type VisionTelemetryState,
+} from "@/features/calibration/types";
+import { useVoiceGuide } from "@/lib/audio/useVoiceGuide";
+import { GuardrailOverlay } from "@/features/test-session/GuardrailOverlay";
+import { useStageGuardrail } from "@/features/test-session/useStageGuardrail";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { useRemoteController } from "@/features/remote/useRemoteController";
 import type { RemoteStageState } from "@/features/remote/types";
@@ -40,6 +47,7 @@ import {
 
 interface ContrastTestProps {
   calibration: CalibrationData;
+  telemetry?: VisionTelemetryState | null;
   worseEyeLogMar: number | null;
   onComplete: (result: ContrastResult) => void;
   onSkipStage: () => void;
@@ -47,12 +55,32 @@ interface ContrastTestProps {
 
 export function ContrastTest({
   calibration,
+  telemetry = null,
   worseEyeLogMar,
   onComplete,
   onSkipStage,
 }: ContrastTestProps) {
   const { lang, t } = useLanguage();
+  const voiceGuide = useVoiceGuide(lang);
   const [started, setStarted] = useState(false);
+
+  const minAllowedCm = calibration.targetDistanceCm * (1 - DISTANCE_TOLERANCE_RATIO);
+  const maxAllowedCm = calibration.targetDistanceCm * (1 + DISTANCE_TOLERANCE_RATIO);
+  const guardrail = useStageGuardrail({
+    enabled: started && calibration.telemetryMode === "webcam",
+    telemetry,
+    targetDistanceCm: calibration.targetDistanceCm,
+    minAllowedCm,
+    maxAllowedCm,
+  });
+
+  useEffect(() => {
+    if (!voiceGuide.enabled || !guardrail.pauseReason) return;
+    if (guardrail.pauseReason === "too-close") voiceGuide.speakCue("distance-close", { isNudge: true });
+    else if (guardrail.pauseReason === "too-far") voiceGuide.speakCue("distance-far", { isNudge: true });
+    else if (guardrail.pauseReason === "squinting") voiceGuide.speakCue("squint", { isNudge: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guardrail.pauseReason, voiceGuide.enabled]);
   const [orientation, setOrientation] = useState<Orientation>("right");
   const [contrastPercent, setContrastPercent] = useState(40);
   const [trialCount, setTrialCount] = useState(0);
@@ -98,7 +126,7 @@ export function ContrastTest({
 
   const submitTrial = useCallback(
     (responseOrientation: Orientation | null, skipped = false) => {
-      if (!started || blankMask) return;
+      if (!started || blankMask || guardrail.pauseReason !== null) return;
       const engine = engineRef.current;
       const rt = Math.max(50, performance.now() - startedAtRef.current);
       const correct = !skipped && responseOrientation === orientation;
@@ -122,7 +150,7 @@ export function ContrastTest({
         startedAtRef.current = performance.now();
       }, 120);
     },
-    [started, blankMask, orientation, onComplete, stimulusLogMar]
+    [started, blankMask, orientation, onComplete, stimulusLogMar, guardrail.pauseReason]
   );
 
   const voice = useVoiceControl({
@@ -347,6 +375,18 @@ export function ContrastTest({
           </div>
         ) : (
           <div className="flex w-full max-w-2xl flex-1 flex-col items-center justify-between py-2">
+            {guardrail.pauseReason ? (
+              <div className="my-auto py-4">
+                <GuardrailOverlay
+                  reason={guardrail.pauseReason}
+                  liveDistanceCm={guardrail.liveDistanceCm}
+                  targetDistanceCm={calibration.targetDistanceCm}
+                  minAllowedCm={minAllowedCm}
+                  maxAllowedCm={maxAllowedCm}
+                />
+              </div>
+            ) : (
+            <>
             <div className="flex min-h-8 items-center justify-center">
               {voice.errorMessage && (
                 <div
@@ -394,6 +434,8 @@ export function ContrastTest({
                 </p>
               )}
             </div>
+            </>
+            )}
           </div>
         )}
       </main>

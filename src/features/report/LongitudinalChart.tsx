@@ -52,6 +52,7 @@ export function LongitudinalChart({ sessions }: LongitudinalChartProps) {
       s.diopterLeft ??
       estimateEyeDiopter({
         distanceLogMar: s.leftEye.estimate.mean,
+        distanceCm: s.actualMeanDistanceCm ?? s.targetDistanceCm,
         duochrome: s.duochromeResult?.leftEye,
         nearLogMar: s.nearVisionResult?.nearLogMar,
         ageBracket: s.ageBracket,
@@ -63,6 +64,7 @@ export function LongitudinalChart({ sessions }: LongitudinalChartProps) {
       s.diopterRight ??
       estimateEyeDiopter({
         distanceLogMar: s.rightEye.estimate.mean,
+        distanceCm: s.actualMeanDistanceCm ?? s.targetDistanceCm,
         duochrome: s.duochromeResult?.rightEye,
         nearLogMar: s.nearVisionResult?.nearLogMar,
         ageBracket: s.ageBracket,

@@ -4,6 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, CheckCircle2, Compass, X } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { useVoiceGuide } from "@/lib/audio/useVoiceGuide";
+import {
+  DISTANCE_TOLERANCE_RATIO,
+  type VisionTelemetryState,
+} from "@/features/calibration/types";
+import { GuardrailOverlay } from "@/features/test-session/GuardrailOverlay";
+import { useStageGuardrail } from "@/features/test-session/useStageGuardrail";
 import { useRemoteController } from "@/features/remote/useRemoteController";
 import type { RemoteStageState } from "@/features/remote/types";
 import {
@@ -15,18 +21,42 @@ import {
 
 interface AstigmatismDialProps {
   remoteSessionId?: string | null;
+  targetDistanceCm?: number;
+  telemetry?: VisionTelemetryState | null;
+  webcamEnabled?: boolean;
   onComplete: (result: AstigmatismResult) => void;
   onSkipStage: () => void;
 }
 
 export function AstigmatismDial({
   remoteSessionId = null,
+  targetDistanceCm = 160,
+  telemetry = null,
+  webcamEnabled = false,
   onComplete,
   onSkipStage,
 }: AstigmatismDialProps) {
   const { lang, t } = useLanguage();
   const voiceGuide = useVoiceGuide(lang);
   const [selected, setSelected] = useState<number[]>([]);
+
+  const minAllowedCm = targetDistanceCm * (1 - DISTANCE_TOLERANCE_RATIO);
+  const maxAllowedCm = targetDistanceCm * (1 + DISTANCE_TOLERANCE_RATIO);
+  const guardrail = useStageGuardrail({
+    enabled: webcamEnabled,
+    telemetry,
+    targetDistanceCm,
+    minAllowedCm,
+    maxAllowedCm,
+  });
+
+  useEffect(() => {
+    if (!voiceGuide.enabled || !guardrail.pauseReason) return;
+    if (guardrail.pauseReason === "too-close") voiceGuide.speakCue("distance-close", { isNudge: true });
+    else if (guardrail.pauseReason === "too-far") voiceGuide.speakCue("distance-far", { isNudge: true });
+    else if (guardrail.pauseReason === "squinting") voiceGuide.speakCue("squint", { isNudge: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guardrail.pauseReason, voiceGuide.enabled]);
 
   useEffect(() => {
     if (voiceGuide.enabled) {
@@ -56,8 +86,10 @@ export function AstigmatismDial({
       instruction: t.astigmatism.remoteInstruction,
       astigmatismSelected: selected,
       lang,
+      guardrailPaused: Boolean(guardrail.pauseReason),
+      guardrailCue: guardrail.remoteCue,
     }),
-    [selected, lang, t]
+    [selected, lang, t, guardrail.pauseReason, guardrail.remoteCue]
   );
 
   useRemoteController({
@@ -100,6 +132,16 @@ export function AstigmatismDial({
       </div>
 
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-4 py-6 text-center">
+        {guardrail.pauseReason ? (
+          <GuardrailOverlay
+            reason={guardrail.pauseReason}
+            liveDistanceCm={guardrail.liveDistanceCm}
+            targetDistanceCm={targetDistanceCm}
+            minAllowedCm={minAllowedCm}
+            maxAllowedCm={maxAllowedCm}
+          />
+        ) : (
+        <>
         <p className="text-xs font-semibold uppercase tracking-widest text-teal-700">
           {t.astigmatism.eyebrow}
         </p>
@@ -261,6 +303,8 @@ export function AstigmatismDial({
             </button>
           )}
         </div>
+        </>
+        )}
       </main>
     </div>
   );
