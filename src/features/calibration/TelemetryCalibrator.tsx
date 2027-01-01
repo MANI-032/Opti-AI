@@ -20,7 +20,10 @@ import {
   Smartphone,
   Sparkles,
   SunMedium,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
+import { useVoiceGuide } from "@/lib/audio/useVoiceGuide";
 import type { AgeBracket, BlurSymptom } from "@/lib/clinical/diopterEstimator";
 import type { OptotypeKind } from "@/lib/optics/crowding";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
@@ -117,7 +120,8 @@ export function TelemetryCalibrator({
   onBack,
   onStartTest,
 }: TelemetryCalibratorProps) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
+  const voiceGuide = useVoiceGuide(lang);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [lockMessage, setLockMessage] = useState<{
     kind: "ok" | "error";
@@ -462,6 +466,45 @@ export function TelemetryCalibrator({
                 ))}
               </div>
             </div>
+          )}
+
+          {/* Spoken AI Voice Guide toggle (default OFF for quiet rooms) */}
+          {voiceGuide.supported && (
+            <button
+              type="button"
+              onClick={voiceGuide.toggle}
+              aria-pressed={voiceGuide.enabled}
+              className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left text-xs transition ${
+                voiceGuide.enabled
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-950"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                {voiceGuide.enabled ? (
+                  <Volume2 className="h-4 w-4 text-emerald-600" />
+                ) : (
+                  <VolumeX className="h-4 w-4 text-slate-400" />
+                )}
+                <span>
+                  <strong className="block font-semibold">
+                    Spoken Guide ({voiceGuide.enabled ? "On" : "Off"})
+                  </strong>
+                  <span className="text-[11px] text-slate-500">
+                    Hands-free audio cues in EN / తెలుగు / हिंदी
+                  </span>
+                </span>
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                  voiceGuide.enabled
+                    ? "bg-emerald-500/20 text-emerald-700"
+                    : "bg-slate-100 text-slate-500"
+                }`}
+              >
+                {voiceGuide.enabled ? "ON" : "OFF"}
+              </span>
+            </button>
           )}
 
           {/* Phone-as-Remote Pairing Card */}

@@ -7,6 +7,7 @@ import type {
   DuochromeResult,
 } from "@/lib/clinical/diopterEstimator";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { useVoiceGuide } from "@/lib/audio/useVoiceGuide";
 import { useRemoteController } from "@/features/remote/useRemoteController";
 import type { RemoteStageState } from "@/features/remote/types";
 
@@ -40,8 +41,16 @@ export function DuochromeTest({
   onSkipStage,
 }: DuochromeTestProps) {
   const { lang, t } = useLanguage();
+  const voiceGuide = useVoiceGuide(lang);
   const [eye, setEye] = useState<"left" | "right">("left");
   const [leftChoice, setLeftChoice] = useState<DuochromeChoice | null>(null);
+
+  useEffect(() => {
+    if (voiceGuide.enabled && eye === "left") {
+      voiceGuide.speakCue("duochrome");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eye, voiceGuide.enabled]);
 
   const choose = useCallback(
     (choice: DuochromeChoice) => {

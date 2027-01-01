@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
@@ -40,6 +40,8 @@ import {
   downloadEyeCheckReminderIcs,
 } from "@/lib/calendar/reminderIcs";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { useVoiceGuide } from "@/lib/audio/useVoiceGuide";
+import { InlineFeedbackCard } from "@/features/feedback/FeedbackWidget";
 import { hasAnyRedFlag } from "@/features/safety/RedFlagTriage";
 import { downloadClinicalPdf } from "./generateClinicalPdf";
 import {
@@ -79,7 +81,15 @@ export function ScreeningReport({
   onClearHistory,
   onStartNewTest,
 }: ScreeningReportProps) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
+  const voiceGuide = useVoiceGuide(lang);
+
+  useEffect(() => {
+    if (voiceGuide.enabled && autoOpenCertificate) {
+      voiceGuide.speakCue("complete");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoOpenCertificate, voiceGuide.enabled]);
   const [activeTab, setActiveTab] = useState<"summary" | "clinical">("summary");
   const [showCertificate, setShowCertificate] = useState(autoOpenCertificate);
   const [reminderSaved, setReminderSaved] = useState(false);
@@ -919,6 +929,8 @@ export function ScreeningReport({
           </div>
         )}
       </div>
+
+      <InlineFeedbackCard userId={userId} />
 
       {showCertificate && (
         <VisionCertificateModal

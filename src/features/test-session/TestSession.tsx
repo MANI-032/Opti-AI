@@ -38,6 +38,7 @@ import { useVisionTelemetry } from "@/features/calibration/useVisionTelemetry";
 import { generateRemoteSessionId } from "@/features/remote/sessionBus";
 import { RemotePairingModal } from "@/features/remote/RemotePairingModal";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { useVoiceGuide } from "@/lib/audio/useVoiceGuide";
 import { useRemoteController } from "@/features/remote/useRemoteController";
 import type { RemoteStageState } from "@/features/remote/types";
 import { GuardrailOverlay } from "./GuardrailOverlay";
@@ -120,6 +121,7 @@ export function TestSession({
   onAbort,
 }: TestSessionProps) {
   const { lang, t } = useLanguage();
+  const voiceGuide = useVoiceGuide(lang);
   const [stage, setStage] = useState<SessionStage>("prep-left");
   const [dpr, setDpr] = useState(calibration.screen.calibratedDpr || 1);
   const [currentStimulusLogMar, setCurrentStimulusLogMar] = useState<number>(0.3);
@@ -395,12 +397,38 @@ export function TestSession({
     ]
   );
 
-  // Hands-free Web Speech voice control (EN + Telugu + W / M / E / 3, Skip)
+  // Spoken transition cues (prep-left / prep-right) when user toggled Spoken Guide ON
+  useEffect(() => {
+    if (!voiceGuide.enabled) return;
+    if (stage === "prep-left") {
+      voiceGuide.speakCue("prep-left");
+    } else if (stage === "prep-right") {
+      voiceGuide.speakCue("prep-right");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, voiceGuide.enabled]);
+
+  // Debounced posture/distance spoken nudge (max once every 8 seconds)
+  useEffect(() => {
+    if (!voiceGuide.enabled || !isTesting || !activePauseReason) return;
+    if (activePauseReason === "too-close") {
+      voiceGuide.speakCue("distance-close", { isNudge: true });
+    } else if (activePauseReason === "too-far") {
+      voiceGuide.speakCue("distance-far", { isNudge: true });
+    } else if (activePauseReason === "squinting") {
+      voiceGuide.speakCue("squint", { isNudge: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePauseReason, isTesting, voiceGuide.enabled]);
+
+  // Hands-free Web Speech voice control (EN + Telugu + Hindi + W / M / E / 3, Skip)
   const voice = useVoiceControl({
     canListen: isTesting,
     stage: "acuity",
     lang,
     trialKey: `${activeEye}-${trialCount}`,
+    isGuideSpeakingRef: voiceGuide.isSpeakingRef,
+    guideEndedAtRef: voiceGuide.lastSpeechEndedAtRef,
     onCommand: (cmd) => {
       if (cmd.kind === "skip") {
         flashActionButton("skip");
@@ -584,6 +612,31 @@ export function TestSession({
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Spoken AI Voice Guide toggle (echo-safe with mic) */}
+          {voiceGuide.supported && (
+            <button
+              type="button"
+              onClick={voiceGuide.toggle}
+              aria-pressed={voiceGuide.enabled}
+              aria-label={voiceGuide.enabled ? "Turn off spoken guide" : "Turn on spoken guide"}
+              title={voiceGuide.enabled ? "Spoken AI Guide ON" : "Spoken AI Guide OFF"}
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                voiceGuide.enabled
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {voiceGuide.enabled ? (
+                <Volume2 className={`h-3.5 w-3.5 text-emerald-600 ${voiceGuide.isSpeaking ? "animate-pulse" : ""}`} />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5 text-slate-400" />
+              )}
+              <span className="hidden md:inline">
+                {voiceGuide.enabled ? "Guide On" : "Guide"}
+              </span>
+            </button>
+          )}
+
           {/* Voice Control toggle + mute button */}
           {isTesting && (
             <>

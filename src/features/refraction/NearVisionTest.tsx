@@ -18,6 +18,7 @@ import {
 } from "@/lib/psychophysics/quest";
 import type { CalibrationData } from "@/features/calibration/types";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { useVoiceGuide } from "@/lib/audio/useVoiceGuide";
 import { useRemoteController } from "@/features/remote/useRemoteController";
 import type { RemoteStageState } from "@/features/remote/types";
 import { OrientationPad } from "@/features/test-session/OrientationPad";
@@ -42,7 +43,15 @@ export function NearVisionTest({
   onSkipStage,
 }: NearVisionTestProps) {
   const { lang, t } = useLanguage();
+  const voiceGuide = useVoiceGuide(lang);
   const [started, setStarted] = useState(false);
+
+  useEffect(() => {
+    if (voiceGuide.enabled && !started) {
+      voiceGuide.speakCue("near");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voiceGuide.enabled, started]);
   const [trialIndex, setTrialIndex] = useState(0);
   const [currentLogMar, setCurrentLogMar] = useState(0.35);
   const [orientation, setOrientation] = useState<Orientation>("right");
@@ -170,6 +179,8 @@ export function NearVisionTest({
     stage: "near",
     lang,
     trialKey: trialIndex,
+    isGuideSpeakingRef: voiceGuide.isSpeakingRef,
+    guideEndedAtRef: voiceGuide.lastSpeechEndedAtRef,
     onCommand: (cmd) => {
       if (cmd.kind === "skip") {
         flashActionButton("skip");

@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { useVoiceGuide } from "@/lib/audio/useVoiceGuide";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { RemoteMessage } from "@/features/remote/sessionBus";
 import {
@@ -45,6 +46,7 @@ type HighlightKey = Orientation | "skip" | "continue" | "red" | "green" | "equal
 
 function RemoteControllerInner() {
   const { lang, setLang, t } = useLanguage();
+  const voiceGuide = useVoiceGuide(lang);
   const searchParams = useSearchParams();
   const sessionId = (searchParams.get("session") ?? "").toUpperCase();
 
@@ -232,12 +234,38 @@ function RemoteControllerInner() {
     stageState.stage !== "waiting" &&
     stageState.stage !== "complete";
 
-  // Stage-aware mobile Voice Mode (EN + Telugu + W/M/E/3, Start, Red/Green/Equal, All Sharp)
+  // Speak stage prompt on `/remote` whenever stage transitions while Spoken Guide is ON
+  const prevRemoteStageKeyRef = useRef("");
+  useEffect(() => {
+    if (!voiceGuide.enabled) return;
+    const key = `${stageState.stage}:${stageState.title}`;
+    if (prevRemoteStageKeyRef.current === key) return;
+    prevRemoteStageKeyRef.current = key;
+    if (stageState.stage === "intermission") {
+      const cueKey = stageState.title.toLowerCase().includes("right")
+        ? "prep-right"
+        : "prep-left";
+      voiceGuide.speakCue(cueKey);
+    } else if (stageState.stage === "duochrome") {
+      voiceGuide.speakCue("duochrome");
+    } else if (stageState.stage === "near") {
+      voiceGuide.speakCue("near");
+    } else if (stageState.stage === "astigmatism") {
+      voiceGuide.speakCue("astigmatism");
+    } else if (stageState.stage === "complete") {
+      voiceGuide.speakCue("complete");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stageState.stage, stageState.title, voiceGuide.enabled]);
+
+  // Stage-aware mobile Voice Mode (EN + Telugu + Hindi + W/M/E/3, Start, Red/Green/Equal, All Sharp)
   const voice = useVoiceControl({
     canListen: voiceAllowed,
     stage: stageState.stage,
     lang,
     trialKey: `${stageState.stage}:${stageState.progress ?? ""}`,
+    isGuideSpeakingRef: voiceGuide.isSpeakingRef,
+    guideEndedAtRef: voiceGuide.lastSpeechEndedAtRef,
     onStageCommand: (cmd) => {
       if (cmd.kind === "skip") {
         flashHighlight("skip");
@@ -344,6 +372,26 @@ function RemoteControllerInner() {
         </div>
 
         <div className="flex items-center gap-2">
+          {voiceGuide.supported && (
+            <button
+              type="button"
+              onClick={voiceGuide.toggle}
+              aria-pressed={voiceGuide.enabled}
+              aria-label={voiceGuide.enabled ? "Turn off spoken guide" : "Turn on spoken guide"}
+              title={voiceGuide.enabled ? "Spoken AI Guide ON" : "Spoken AI Guide OFF"}
+              className={`inline-flex h-8 items-center gap-1 rounded-full border px-2 text-[11px] font-semibold transition ${
+                voiceGuide.enabled
+                  ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
+                  : "border-slate-700 bg-slate-900 text-slate-400 hover:text-white"
+              }`}
+            >
+              {voiceGuide.enabled ? (
+                <Volume2 className={`h-3.5 w-3.5 ${voiceGuide.isSpeaking ? "animate-pulse" : ""}`} />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5" />
+              )}
+            </button>
+          )}
           <LanguageToggle variant="dark" />
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${

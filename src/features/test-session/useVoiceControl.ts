@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
+  VOICE_GUIDE_POST_SPEECH_MS,
+  shouldSuppressForEcho,
+} from "@/lib/audio/voiceGuide";
+import {
   getVoiceCommandHeardLabel,
   getVoiceCommandTargetLabel,
   parseVoiceAlternatives,
@@ -91,6 +95,10 @@ export interface UseVoiceControlOptions {
   onCommand?: (cmd: Exclude<VoiceCommand, null>) => void;
   /** Callback for full stage-aware commands (includes continue, red/green/equal, astigmatism). */
   onStageCommand?: (cmd: Exclude<StageVoiceCommand, null>) => void;
+  /** Optional ref indicating the spoken AI voice guide is currently speaking (echo suppression). */
+  isGuideSpeakingRef?: React.RefObject<boolean>;
+  /** Optional ref with performance.now() timestamp when the spoken guide last finished (400 ms cooldown). */
+  guideEndedAtRef?: React.RefObject<number>;
 }
 
 export interface VoiceControlState {
@@ -172,6 +180,8 @@ export function useVoiceControl({
   trialKey,
   onCommand,
   onStageCommand,
+  isGuideSpeakingRef,
+  guideEndedAtRef,
 }: UseVoiceControlOptions): VoiceControlState {
   const supported = useSpeechSupported();
   const [active, setActive] = useState(false);
@@ -331,6 +341,20 @@ export function useVoiceControl({
 
     recognition.onresult = (event) => {
       if (recognitionRef.current !== recognition || !activeRef.current) return;
+
+      // Echo-safe guard: ignore recognition while the spoken AI guide speaks or within 400 ms after
+      const nowForEcho = performance.now();
+      if (
+        shouldSuppressForEcho(
+          nowForEcho,
+          Boolean(isGuideSpeakingRef?.current),
+          guideEndedAtRef?.current ?? 0,
+          VOICE_GUIDE_POST_SPEECH_MS
+        )
+      ) {
+        return;
+      }
+
       const results = event.results;
 
       for (let i = event.resultIndex; i < results.length; i++) {
@@ -452,7 +476,7 @@ export function useVoiceControl({
         }
       }
     }
-  }, [applyRetryState, clearRestartTimer, detachAndStopRecognition]);
+  }, [applyRetryState, clearRestartTimer, detachAndStopRecognition, isGuideSpeakingRef, guideEndedAtRef]);
 
   useEffect(() => {
     startSessionRef.current = startSession;

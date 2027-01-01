@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { DataVaultModal } from "@/components/DataVaultModal";
+import { FeedbackWidget } from "@/features/feedback/FeedbackWidget";
 import { DisclaimerBanner } from "@/components/DisclaimerBanner";
 import { IosInstallBanner } from "@/components/InstallPwaButton";
 import { SpatialBackdrop } from "@/components/spatial/SpatialBackdrop";
@@ -718,7 +719,7 @@ export default function HomePage() {
 
                   {/* Refined Monospace Clinical Trust Strip */}
                   <div className="mt-6 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-mono text-[11px] font-medium text-[#CBD5E1]">
-                    <span>115+ Optical Tests</span>
+                    <span>123+ Optical Tests</span>
                     <span className="text-white/25">·</span>
                     <span>Bayesian QUEST</span>
                     <span className="text-white/25">·</span>
@@ -992,14 +993,17 @@ export default function HomePage() {
                   </Link>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setShowVaultModal(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/25 bg-emerald-500/[0.08] px-3 py-2 font-semibold text-emerald-200 transition hover:border-emerald-400/45 hover:bg-emerald-500/[0.14]"
-                >
-                  <Shield className="h-3.5 w-3.5 text-emerald-400" />
-                  Data &amp; Privacy Vault
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <FeedbackWidget route="/" userId={auth.user?.id ?? null} />
+                  <button
+                    type="button"
+                    onClick={() => setShowVaultModal(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/25 bg-emerald-500/[0.08] px-3 py-2 font-semibold text-emerald-200 transition hover:border-emerald-400/45 hover:bg-emerald-500/[0.14]"
+                  >
+                    <Shield className="h-3.5 w-3.5 text-emerald-400" />
+                    Data &amp; Privacy Vault
+                  </button>
+                </div>
               </div>
             </main>
           </SpatialBackdrop>
