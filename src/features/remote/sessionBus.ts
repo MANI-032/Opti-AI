@@ -1,14 +1,23 @@
 /**
- * Lightweight in-memory pub/sub relay for Phone-as-Remote mode.
- * Zero external services, zero video frames, strictly ephemeral directional events.
+ * Lightweight in-memory pub/sub relay for Phone-as-Remote mode (local SSE fallback).
+ * Zero external services, zero video frames, strictly ephemeral stage & command events.
  */
 
-export type RemoteCommandValue = "up" | "down" | "left" | "right" | "skip";
+import {
+  DEFAULT_WAITING_STAGE_STATE,
+  sanitizeRemoteStageState,
+  type RemoteCommand,
+  type RemoteDirectionValue,
+  type RemoteStageState,
+} from "./types";
+
+export type RemoteCommandValue = RemoteDirectionValue;
 
 export interface RemoteMessage {
   type: "connected" | "paired" | "command" | "state";
   sessionId: string;
-  command?: RemoteCommandValue;
+  command?: RemoteCommand;
+  stageState?: RemoteStageState;
   label?: string;
   prompt?: string;
   timestamp: number;
@@ -19,8 +28,7 @@ type Subscriber = (msg: RemoteMessage) => void;
 interface SessionChannel {
   subscribers: Set<Subscriber>;
   phoneConnected: boolean;
-  lastStateLabel: string;
-  lastStatePrompt: string;
+  lastStageState: RemoteStageState;
   updatedAt: number;
 }
 
@@ -34,7 +42,6 @@ function getStore(): Map<string, SessionChannel> {
   if (!globalForBus.__optiaiRemoteSessions) {
     globalForBus.__optiaiRemoteSessions = new Map();
   }
-  // Prune stale idle sessions gently
   const now = Date.now();
   for (const [key, ch] of globalForBus.__optiaiRemoteSessions.entries()) {
     if (ch.subscribers.size === 0 && now - ch.updatedAt > SESSION_TTL_MS) {
@@ -64,13 +71,16 @@ function getOrCreateChannel(sessionId: string): SessionChannel {
     ch = {
       subscribers: new Set(),
       phoneConnected: false,
-      lastStateLabel: "Ready",
-      lastStatePrompt: "Waiting for screening to begin on desktop.",
+      lastStageState: DEFAULT_WAITING_STAGE_STATE,
       updatedAt: Date.now(),
     };
     store.set(sessionId, ch);
   }
   return ch;
+}
+
+export function getLastRemoteStageState(sessionId: string): RemoteStageState {
+  return getOrCreateChannel(sessionId).lastStageState;
 }
 
 export function subscribeRemoteSession(
@@ -90,21 +100,19 @@ export function subscribeRemoteSession(
       label: "Phone Connected",
       timestamp: Date.now(),
     });
+    handler({
+      type: "state",
+      sessionId,
+      stageState: ch.lastStageState,
+      label: ch.lastStageState.title,
+      prompt: ch.lastStageState.instruction,
+      timestamp: Date.now(),
+    });
   } else {
     handler({
       type: "connected",
       sessionId,
       label: ch.phoneConnected ? "Phone Connected" : "Waiting for Phone",
-      timestamp: Date.now(),
-    });
-  }
-
-  if (role === "phone") {
-    handler({
-      type: "state",
-      sessionId,
-      label: ch.lastStateLabel,
-      prompt: ch.lastStatePrompt,
       timestamp: Date.now(),
     });
   }
@@ -120,8 +128,16 @@ export function publishRemoteMessage(sessionId: string, msg: RemoteMessage): voi
   ch.updatedAt = Date.now();
 
   if (msg.type === "state") {
-    if (msg.label) ch.lastStateLabel = msg.label;
-    if (msg.prompt) ch.lastStatePrompt = msg.prompt;
+    const clean = sanitizeRemoteStageState(msg.stageState);
+    if (clean) {
+      ch.lastStageState = clean;
+    } else if (msg.label || msg.prompt) {
+      ch.lastStageState = {
+        ...ch.lastStageState,
+        title: msg.label ?? ch.lastStageState.title,
+        instruction: msg.prompt ?? ch.lastStageState.instruction,
+      };
+    }
   }
 
   for (const sub of ch.subscribers) {

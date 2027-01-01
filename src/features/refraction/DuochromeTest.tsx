@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, Equal, Eye, X } from "lucide-react";
 import type {
   DuochromeChoice,
   DuochromeResult,
 } from "@/lib/clinical/diopterEstimator";
+import { useRemoteController } from "@/features/remote/useRemoteController";
+import type { RemoteStageState } from "@/features/remote/types";
 
 interface DuochromeTestProps {
+  remoteSessionId?: string | null;
   onComplete: (result: DuochromeResult) => void;
   onSkipStage: () => void;
 }
@@ -31,6 +34,7 @@ function DuochromeTarget() {
 }
 
 export function DuochromeTest({
+  remoteSessionId = null,
   onComplete,
   onSkipStage,
 }: DuochromeTestProps) {
@@ -52,6 +56,34 @@ export function DuochromeTest({
     },
     [eye, leftChoice, onComplete]
   );
+
+  const remoteStageState: RemoteStageState = useMemo(
+    () => ({
+      stage: "duochrome",
+      title:
+        eye === "left"
+          ? "Red–Green Check · Left Eye (1/2)"
+          : "Red–Green Check · Right Eye (2/2)",
+      instruction:
+        eye === "left"
+          ? "Cover your Right Eye — which side looks sharper?"
+          : "Cover your Left Eye — which side looks sharper?",
+      progress: eye === "left" ? "Eye 1 / 2" : "Eye 2 / 2",
+    }),
+    [eye]
+  );
+
+  useRemoteController({
+    sessionId: remoteSessionId,
+    stageState: remoteStageState,
+    onCommand: (cmd) => {
+      if (cmd.type === "duochrome") {
+        choose(cmd.value);
+      } else if (cmd.type === "direction" && cmd.value === "skip") {
+        choose("skipped");
+      }
+    },
+  });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ArrowRight, CheckCircle2, Compass, X } from "lucide-react";
+import { useRemoteController } from "@/features/remote/useRemoteController";
+import type { RemoteStageState } from "@/features/remote/types";
 import {
   ASTIGMATISM_MERIDIANS_DEG,
   evaluateAstigmatismResponse,
@@ -10,29 +12,57 @@ import {
 } from "./astigmatismMath";
 
 interface AstigmatismDialProps {
+  remoteSessionId?: string | null;
   onComplete: (result: AstigmatismResult) => void;
   onSkipStage: () => void;
 }
 
 export function AstigmatismDial({
+  remoteSessionId = null,
   onComplete,
   onSkipStage,
 }: AstigmatismDialProps) {
   const [selected, setSelected] = useState<number[]>([]);
 
-  const toggleMeridian = (deg: number) => {
+  const toggleMeridian = useCallback((deg: number) => {
     setSelected((prev) =>
       prev.includes(deg) ? prev.filter((m) => m !== deg) : [...prev, deg]
     );
-  };
+  }, []);
 
-  const handleAllEqual = () => {
+  const handleAllEqual = useCallback(() => {
     onComplete(evaluateAstigmatismResponse(true, []));
-  };
+  }, [onComplete]);
 
-  const handleSubmitSelected = () => {
+  const handleSubmitSelected = useCallback(() => {
     onComplete(evaluateAstigmatismResponse(false, selected));
-  };
+  }, [onComplete, selected]);
+
+  const remoteStageState: RemoteStageState = useMemo(
+    () => ({
+      stage: "astigmatism",
+      title: "Astigmatism Dial",
+      instruction: "Tap any darker lines, or All Lines Look Equally Sharp",
+      astigmatismSelected: selected,
+    }),
+    [selected]
+  );
+
+  useRemoteController({
+    sessionId: remoteSessionId,
+    stageState: remoteStageState,
+    onCommand: (cmd) => {
+      if (cmd.type === "astigmatism_equal") {
+        handleAllEqual();
+      } else if (cmd.type === "astigmatism_toggle") {
+        toggleMeridian(cmd.angle);
+      } else if (cmd.type === "astigmatism_submit") {
+        handleSubmitSelected();
+      } else if (cmd.type === "direction" && cmd.value === "skip") {
+        onSkipStage();
+      }
+    },
+  });
 
   const cx = 200;
   const cy = 200;

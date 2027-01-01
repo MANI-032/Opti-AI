@@ -37,6 +37,7 @@ import { useVisionTelemetry } from "@/features/calibration/useVisionTelemetry";
 import { generateRemoteSessionId } from "@/features/remote/sessionBus";
 import { RemotePairingModal } from "@/features/remote/RemotePairingModal";
 import { useRemoteController } from "@/features/remote/useRemoteController";
+import type { RemoteStageState } from "@/features/remote/types";
 import { GuardrailOverlay } from "./GuardrailOverlay";
 import { OrientationPad } from "./OrientationPad";
 import {
@@ -53,6 +54,7 @@ import type {
 
 interface TestSessionProps {
   calibration: CalibrationData;
+  onRemoteSessionChange?: (sessionId: string) => void;
   onComplete: (data: CompletedSessionData) => void;
   onAbort: () => void;
 }
@@ -111,6 +113,7 @@ function finalizeCompliance(acc: ComplianceAccumulator): TelemetryComplianceStat
 
 export function TestSession({
   calibration,
+  onRemoteSessionChange,
   onComplete,
   onAbort,
 }: TestSessionProps) {
@@ -386,6 +389,8 @@ export function TestSession({
   // Hands-free Web Speech voice control (W / M / E / 3, Up/Down/Left/Right, Skip)
   const voice = useVoiceControl({
     canListen: isTesting,
+    stage: "acuity",
+    trialKey: `${activeEye}-${trialCount}`,
     onCommand: (cmd) => {
       if (cmd.kind === "skip") {
         flashActionButton("skip");
@@ -399,32 +404,59 @@ export function TestSession({
     },
   });
 
-  // Wireless Phone-as-Remote SSE control
-  const { phoneConnected: remotePhoneConnected, sendStateUpdate: sendRemoteState } =
-    useRemoteController({
-      sessionId: remoteSessionId,
-      onCommand: (cmd) => {
-        if (!isTesting) return;
-        if (cmd === "skip") {
+  const maxTrials = DEFAULT_QUEST_CONFIG.maxTrials;
+
+  const remoteStageState: RemoteStageState = useMemo(() => {
+    if (stage === "prep-left") {
+      return {
+        stage: "intermission",
+        title: "Left Eye (OS)",
+        instruction: "Cover your Right Eye and tap Start Left Eye",
+        ctaLabel: "Start Left Eye (OS)",
+      };
+    }
+    if (stage === "test-left") {
+      return {
+        stage: "acuity",
+        title: "Left Eye (OS)",
+        instruction: "Match the open side of the E — say W, M, E, 3",
+        progress: `Trial ${Math.min(trialCount + 1, maxTrials)} / ${maxTrials}`,
+      };
+    }
+    if (stage === "prep-right") {
+      return {
+        stage: "intermission",
+        title: "Switch to Right Eye",
+        instruction: "Cover your Left Eye and tap Start Right Eye",
+        ctaLabel: "Start Right Eye (OD)",
+      };
+    }
+    return {
+      stage: "acuity",
+      title: "Right Eye (OD)",
+      instruction: "Match the open side of the E — say W, M, E, 3",
+      progress: `Trial ${Math.min(trialCount + 1, maxTrials)} / ${maxTrials}`,
+    };
+  }, [stage, trialCount, maxTrials]);
+
+  // Wireless Phone-as-Remote control (Supabase Realtime + SSE fallback)
+  const { phoneConnected: remotePhoneConnected } = useRemoteController({
+    sessionId: remoteSessionId,
+    stageState: remoteStageState,
+    onCommand: (cmd) => {
+      if (cmd.type === "action" && cmd.value === "continue" && !isTesting) {
+        startEyeRun(activeEye);
+        return;
+      }
+      if (cmd.type === "direction" && isTesting) {
+        if (cmd.value === "skip") {
           submitTrial(null, true);
         } else {
-          submitTrial(cmd, false);
+          submitTrial(cmd.value, false);
         }
-      },
-    });
-
-  useEffect(() => {
-    if (!remoteSessionId) return;
-    if (stage === "prep-left") {
-      sendRemoteState("Get Ready", "Cover your RIGHT eye on your screen.");
-    } else if (stage === "test-left") {
-      sendRemoteState("Left Eye", "Tap the open side of the E.");
-    } else if (stage === "prep-right") {
-      sendRemoteState("Switch Eyes", "Now cover your LEFT eye.");
-    } else {
-      sendRemoteState("Right Eye", "Tap the open side of the E.");
-    }
-  }, [stage, remoteSessionId, sendRemoteState]);
+      }
+    },
+  });
 
   // Keyboard shortcuts during active trials (Arrow keys + Space/S for Skip)
   useEffect(() => {
@@ -486,11 +518,14 @@ export function TestSession({
     telemetry.coveredEye !== "none" &&
     telemetry.coveredEye !== expectedCoverEye;
 
-  const maxTrials = DEFAULT_QUEST_CONFIG.maxTrials;
   const progressPct = Math.min(100, Math.round((trialCount / maxTrials) * 100));
 
   const openRemote = () => {
-    if (!remoteSessionId) setRemoteSessionId(generateRemoteSessionId());
+    if (!remoteSessionId) {
+      const nextId = generateRemoteSessionId();
+      setRemoteSessionId(nextId);
+      onRemoteSessionChange?.(nextId);
+    }
     setShowRemoteModal(true);
   };
 
@@ -790,9 +825,10 @@ export function TestSession({
                 heardBadge={voice.heardFeedback}
               />
               {voice.listening && (
-                <p className="text-center text-[11px] text-emerald-700">
-                  Mic live — say &ldquo;W&rdquo;, &ldquo;M&rdquo;, &ldquo;E&rdquo;,
-                  &ldquo;3&rdquo;, or &ldquo;Skip&rdquo;
+                <p className="text-center text-[11px] font-medium text-emerald-700">
+                  {voice.liveTranscript
+                    ? `Listening… Heard: "${voice.liveTranscript}"${voice.heardFeedback ? ` → ${voice.heardFeedback.targetLabel}` : " — say W, M, E, or 3"}`
+                    : 'Listening… say "W", "M", "E", "3", or "Skip"'}
                 </p>
               )}
             </div>

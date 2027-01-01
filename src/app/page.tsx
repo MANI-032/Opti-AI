@@ -30,6 +30,8 @@ import { NearVisionTest } from "@/features/refraction/NearVisionTest";
 import { LongitudinalChart } from "@/features/report/LongitudinalChart";
 import { ScreeningReport } from "@/features/report/ScreeningReport";
 import type { StoredSession } from "@/features/report/types";
+import { useRemoteController } from "@/features/remote/useRemoteController";
+import type { RemoteStageState } from "@/features/remote/types";
 import { TestSession } from "@/features/test-session/TestSession";
 import type { CompletedSessionData } from "@/features/test-session/types";
 import {
@@ -68,6 +70,12 @@ type AppView =
   | "report"
   | "history";
 
+const COMPLETE_REMOTE_STATE: RemoteStageState = {
+  stage: "complete",
+  title: "Screening Complete!",
+  instruction: "View your Power Card & Cosmic Certificate on the main screen.",
+};
+
 const emptySubscribe = () => () => {};
 
 function useIsClient(): boolean {
@@ -102,6 +110,12 @@ export default function HomePage() {
   const [showHowItWorks, setShowHowItWorks] = useState(false);
 
   const history = sessionState ?? (isClient ? loadSessions() : []);
+
+  // Keep `/remote` synced to `complete` once the Results Dashboard loads
+  useRemoteController({
+    sessionId: view === "report" ? (calibration?.remoteSessionId ?? null) : null,
+    stageState: view === "report" ? COMPLETE_REMOTE_STATE : null,
+  });
 
   useEffect(() => {
     let active = true;
@@ -509,6 +523,9 @@ export default function HomePage() {
       {view === "testing" && calibration && (
         <TestSession
           calibration={calibration}
+          onRemoteSessionChange={(newId) =>
+            setCalibration((prev) => (prev ? { ...prev, remoteSessionId: newId } : prev))
+          }
           onComplete={(data) => {
             setPendingAcuity(data);
             advanceAfter("testing", { acuity: data });
@@ -519,6 +536,7 @@ export default function HomePage() {
 
       {view === "duochrome" && pendingAcuity && (
         <DuochromeTest
+          remoteSessionId={calibration?.remoteSessionId ?? null}
           onComplete={(res) => {
             setPendingDuochrome(res);
             advanceAfter("duochrome", { duochrome: res });
@@ -564,6 +582,7 @@ export default function HomePage() {
 
       {view === "astigmatism" && pendingAcuity && (
         <AstigmatismDial
+          remoteSessionId={calibration?.remoteSessionId ?? null}
           onComplete={(res) => advanceAfter("astigmatism", { astigmatism: res })}
           onSkipStage={() => advanceAfter("astigmatism", { astigmatism: null })}
         />

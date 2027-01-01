@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, BookOpen, Mic, MicOff, Volume2, VolumeX, X } from "lucide-react";
 import { TumblingE } from "@/components/TumblingE";
 import type { NearVisionResult } from "@/lib/clinical/diopterEstimator";
@@ -17,6 +17,8 @@ import {
   type Orientation,
 } from "@/lib/psychophysics/quest";
 import type { CalibrationData } from "@/features/calibration/types";
+import { useRemoteController } from "@/features/remote/useRemoteController";
+import type { RemoteStageState } from "@/features/remote/types";
 import { OrientationPad } from "@/features/test-session/OrientationPad";
 import {
   playVoiceConfirmationBeep,
@@ -163,6 +165,8 @@ export function NearVisionTest({
 
   const voice = useVoiceControl({
     canListen: started,
+    stage: "near",
+    trialKey: trialIndex,
     onCommand: (cmd) => {
       if (cmd.kind === "skip") {
         flashActionButton("skip");
@@ -176,21 +180,54 @@ export function NearVisionTest({
     },
   });
 
-  useEffect(() => {
-    return () => {
-      if (transitionRef.current) window.clearTimeout(transitionRef.current);
-      if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current);
-    };
-  }, []);
-
-  const handleStart = () => {
+  const handleStart = useCallback(() => {
     historyRef.current = [];
     setTrialIndex(0);
     setCurrentLogMar(Math.max(minNearLogMar, 0.35));
     setOrientation(randomOrientation());
     setDimmed(false);
     setStarted(true);
-  };
+  }, [minNearLogMar]);
+
+  const remoteStageState: RemoteStageState = useMemo(
+    () =>
+      started
+        ? {
+            stage: "near",
+            title: "Near Reading (40 cm)",
+            instruction: "Match the open side of the E — say W, M, E, 3",
+            progress: `Shape ${trialIndex + 1} / ${NEAR_TRIALS}`,
+          }
+        : {
+            stage: "intermission",
+            title: "Near Reading Check (40 cm)",
+            instruction: "Hold ~40 cm away with both eyes open, then tap Start",
+            ctaLabel: "Start Near Check (40 cm)",
+          },
+    [started, trialIndex]
+  );
+
+  useRemoteController({
+    sessionId: calibration.remoteSessionId,
+    stageState: remoteStageState,
+    onCommand: (cmd) => {
+      if (cmd.type === "action" && cmd.value === "continue" && !started) {
+        handleStart();
+        return;
+      }
+      if (cmd.type === "direction" && started) {
+        if (cmd.value === "skip") submitTrial(null, true);
+        else submitTrial(cmd.value, false);
+      }
+    },
+  });
+
+  useEffect(() => {
+    return () => {
+      if (transitionRef.current) window.clearTimeout(transitionRef.current);
+      if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current);
+    };
+  }, []);
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-white text-slate-900">
@@ -349,13 +386,22 @@ export function NearVisionTest({
               />
             </div>
 
-            <OrientationPad
-              disabled={dimmed}
-              onRespond={(dir) => submitTrial(dir, false)}
-              onSkip={() => submitTrial(null, true)}
-              highlightedAction={highlightedAction}
-              heardBadge={voice.heardFeedback}
-            />
+            <div className="space-y-2">
+              <OrientationPad
+                disabled={dimmed}
+                onRespond={(dir) => submitTrial(dir, false)}
+                onSkip={() => submitTrial(null, true)}
+                highlightedAction={highlightedAction}
+                heardBadge={voice.heardFeedback}
+              />
+              {voice.listening && (
+                <p className="text-center text-[11px] font-medium text-emerald-700">
+                  {voice.liveTranscript
+                    ? `Listening… Heard: "${voice.liveTranscript}"${voice.heardFeedback ? ` → ${voice.heardFeedback.targetLabel}` : " — say W, M, E, or 3"}`
+                    : 'Listening… say "W", "M", "E", "3", or "Skip"'}
+                </p>
+              )}
+            </div>
           </div>
         )}
       </main>

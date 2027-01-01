@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Mic,
@@ -24,6 +24,7 @@ import {
 } from "@/lib/psychophysics/quest";
 import type { CalibrationData } from "@/features/calibration/types";
 import { useRemoteController } from "@/features/remote/useRemoteController";
+import type { RemoteStageState } from "@/features/remote/types";
 import { OrientationPad } from "@/features/test-session/OrientationPad";
 import {
   playVoiceConfirmationBeep,
@@ -124,6 +125,8 @@ export function ContrastTest({
 
   const voice = useVoiceControl({
     canListen: started,
+    stage: "contrast",
+    trialKey: trialCount,
     onCommand: (cmd) => {
       if (cmd.kind === "skip") {
         flashActionButton("skip");
@@ -137,23 +140,47 @@ export function ContrastTest({
     },
   });
 
-  const { phoneConnected: remotePhoneConnected, sendStateUpdate: sendRemoteState } =
-    useRemoteController({
-      sessionId: calibration.remoteSessionId,
-      onCommand: (cmd) => {
-        if (cmd === "skip") submitTrial(null, true);
-        else submitTrial(cmd, false);
-      },
-    });
+  const handleStart = useCallback(() => {
+    engineRef.current = new ContrastStaircaseEngine();
+    setContrastPercent(engineRef.current.getCurrentLevel().contrastPercent);
+    setOrientation(randomOrientation());
+    setTrialCount(0);
+    startedAtRef.current = performance.now();
+    setStarted(true);
+  }, []);
 
-  useEffect(() => {
-    if (started) {
-      sendRemoteState(
-        "Contrast Check",
-        "Point to the open side of the faint grey E."
-      );
-    }
-  }, [started, sendRemoteState]);
+  const remoteStageState: RemoteStageState = useMemo(
+    () =>
+      started
+        ? {
+            stage: "contrast",
+            title: "Contrast Sensitivity",
+            instruction: "Match the open side of the faint grey E",
+            progress: `Step ${trialCount + 1} / ~10`,
+          }
+        : {
+            stage: "intermission",
+            title: "Contrast Check",
+            instruction: "Keep both eyes open and tap Start Contrast Check",
+            ctaLabel: "Start Contrast Check",
+          },
+    [started, trialCount]
+  );
+
+  const { phoneConnected: remotePhoneConnected } = useRemoteController({
+    sessionId: calibration.remoteSessionId,
+    stageState: remoteStageState,
+    onCommand: (cmd) => {
+      if (cmd.type === "action" && cmd.value === "continue" && !started) {
+        handleStart();
+        return;
+      }
+      if (cmd.type === "direction" && started) {
+        if (cmd.value === "skip") submitTrial(null, true);
+        else submitTrial(cmd.value, false);
+      }
+    },
+  });
 
   useEffect(() => {
     if (!started) return;
@@ -177,15 +204,6 @@ export function ContrastTest({
       if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current);
     };
   }, []);
-
-  const handleStart = () => {
-    engineRef.current = new ContrastStaircaseEngine();
-    setContrastPercent(engineRef.current.getCurrentLevel().contrastPercent);
-    setOrientation(randomOrientation());
-    setTrialCount(0);
-    startedAtRef.current = performance.now();
-    setStarted(true);
-  };
 
   const progressPct = Math.min(100, Math.round((trialCount / 12) * 100));
 
@@ -357,13 +375,22 @@ export function ContrastTest({
               />
             </div>
 
-            <OrientationPad
-              disabled={blankMask}
-              onRespond={(dir) => submitTrial(dir, false)}
-              onSkip={() => submitTrial(null, true)}
-              highlightedAction={highlightedAction}
-              heardBadge={voice.heardFeedback}
-            />
+            <div className="space-y-2">
+              <OrientationPad
+                disabled={blankMask}
+                onRespond={(dir) => submitTrial(dir, false)}
+                onSkip={() => submitTrial(null, true)}
+                highlightedAction={highlightedAction}
+                heardBadge={voice.heardFeedback}
+              />
+              {voice.listening && (
+                <p className="text-center text-[11px] font-medium text-emerald-700">
+                  {voice.liveTranscript
+                    ? `Listening… Heard: "${voice.liveTranscript}"${voice.heardFeedback ? ` → ${voice.heardFeedback.targetLabel}` : " — say W, M, E, or 3"}`
+                    : 'Listening… say "W", "M", "E", "3", or "Skip"'}
+                </p>
+              )}
+            </div>
           </div>
         )}
       </main>

@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import {
   getVoiceCommandHeardLabel,
   getVoiceCommandTargetLabel,
-  parseVoiceCommand,
+  parseVoiceAlternatives,
+  type StageVoiceCommand,
   type VoiceCommand,
+  type VoiceStage,
 } from "./voiceParser";
 import {
   createVoiceRetryState,
@@ -72,14 +74,21 @@ function useSpeechSupported(): boolean {
 export interface HeardFeedback {
   raw: string;
   targetLabel: string;
-  command: Exclude<VoiceCommand, null>;
+  command: Exclude<StageVoiceCommand, null>;
   timestamp: number;
 }
 
 export interface UseVoiceControlOptions {
   /** Guard flag: when false, any active session is stopped immediately (never auto-starts). */
   canListen?: boolean;
-  onCommand: (cmd: Exclude<VoiceCommand, null>) => void;
+  /** Active screening stage so voice adapts to intermission / duochrome / astigmatism / acuity. */
+  stage?: VoiceStage;
+  /** Changing this key (e.g. trial counter or stage change) resets per-trial debounce cleanly. */
+  trialKey?: string | number;
+  /** Callback for directional/skip commands (acuity, contrast, near). */
+  onCommand?: (cmd: Exclude<VoiceCommand, null>) => void;
+  /** Callback for full stage-aware commands (includes continue, red/green/equal, astigmatism). */
+  onStageCommand?: (cmd: Exclude<StageVoiceCommand, null>) => void;
 }
 
 export interface VoiceControlState {
@@ -87,6 +96,7 @@ export interface VoiceControlState {
   active: boolean;
   status: VoiceStatus;
   listening: boolean;
+  liveTranscript: string;
   lastHeard: string | null;
   heardFeedback: HeardFeedback | null;
   errorMessage: string | null;
@@ -96,7 +106,7 @@ export interface VoiceControlState {
   retryStart: () => void;
 }
 
-const COMMAND_COOLDOWN_MS = 450;
+const SAME_TRIAL_DEBOUNCE_MS = 650;
 const DEDUPE_WINDOW_MS = 1100;
 
 let sharedAudioCtx: AudioContext | null = null;
@@ -146,23 +156,30 @@ export function playVoiceConfirmationBeep(
 }
 
 /**
- * Gesture-compliant, loop-proof Web Speech API hook supporting W / M / E / 3,
- * directional words, and Skip.
+ * Gesture-compliant, loop-proof, mobile-accent-aware Web Speech API hook:
  * - Starts `recognition.start()` synchronously inside the user's click handler.
- * - Never loops infinitely on network failures or embedded Chromium engines.
- * - Restarts cleanly on valid Android Chrome utterance endings while active.
+ * - Inspects up to 5 alternatives (ignoring Android Chrome `confidence === 0` traps).
+ * - Fires immediately on unambiguous interim transcripts with a 650 ms per-trial debounce
+ *   that resets cleanly when `trialKey` or `stage` advances.
+ * - Exposes `liveTranscript` for real-time visual feedback.
  */
 export function useVoiceControl({
   canListen = true,
+  stage = "acuity",
+  trialKey,
   onCommand,
+  onStageCommand,
 }: UseVoiceControlOptions): VoiceControlState {
   const supported = useSpeechSupported();
   const [active, setActive] = useState(false);
   const [status, setStatus] = useState<VoiceStatus>("idle");
+  const [liveTranscript, setLiveTranscript] = useState("");
   const [heardFeedback, setHeardFeedback] = useState<HeardFeedback | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const onCommandRef = useRef(onCommand);
+  const onStageCommandRef = useRef(onStageCommand);
+  const stageRef = useRef<VoiceStage>(stage);
   const canListenRef = useRef(canListen);
   const activeRef = useRef(false);
   const retryStateRef = useRef<VoiceRetryState>(createVoiceRetryState());
@@ -172,14 +189,33 @@ export function useVoiceControl({
   const lastCommandAtRef = useRef(0);
   const lastDedupeKeyRef = useRef("");
   const lastDedupeAtRef = useRef(0);
+  const lastTrialKeyRef = useRef<string | number | undefined>(trialKey);
+  const lastStageRef = useRef<VoiceStage>(stage);
 
   useEffect(() => {
     onCommandRef.current = onCommand;
   }, [onCommand]);
 
   useEffect(() => {
+    onStageCommandRef.current = onStageCommand;
+  }, [onStageCommand]);
+
+  useEffect(() => {
+    stageRef.current = stage;
+  }, [stage]);
+
+  useEffect(() => {
     canListenRef.current = canListen;
   }, [canListen]);
+
+  // Reset per-trial debounce cleanly when advancing to a new trial or stage
+  useEffect(() => {
+    if (trialKey !== lastTrialKeyRef.current || stage !== lastStageRef.current) {
+      lastTrialKeyRef.current = trialKey;
+      lastStageRef.current = stage;
+      lastCommandAtRef.current = 0;
+    }
+  }, [trialKey, stage]);
 
   const clearRestartTimer = useCallback(() => {
     if (restartTimerRef.current !== null) {
@@ -242,8 +278,11 @@ export function useVoiceControl({
     recognitionRef.current = recognition;
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.maxAlternatives = 3;
-    recognition.lang = "en-US";
+    recognition.maxAlternatives = 5;
+    recognition.lang =
+      typeof navigator !== "undefined" && navigator.language
+        ? navigator.language
+        : "en-IN";
 
     recognition.onstart = () => {
       if (recognitionRef.current !== recognition || !activeRef.current) return;
@@ -286,26 +325,29 @@ export function useVoiceControl({
         const res = results[i];
         if (!res) continue;
 
-        if ((res[0]?.transcript ?? "").trim().length > 0) {
-          applyRetryState(reduceVoiceTranscriptReceived(retryStateRef.current));
-        }
-
-        let matchedCmd: VoiceCommand = null;
+        const alternatives: string[] = [];
         for (let altIdx = 0; altIdx < res.length; altIdx++) {
-          const altTranscript = res[altIdx]?.transcript ?? "";
-          if (!altTranscript) continue;
-          const parsed = parseVoiceCommand(altTranscript);
-          if (parsed) {
-            matchedCmd = parsed;
-            break;
-          }
+          const t = res[altIdx]?.transcript?.trim() ?? "";
+          if (t) alternatives.push(t);
         }
+        if (alternatives.length === 0) continue;
+
+        const primaryRaw = alternatives[0] ?? "";
+        setLiveTranscript(primaryRaw);
+        applyRetryState(reduceVoiceTranscriptReceived(retryStateRef.current));
+
+        const matchedCmd = parseVoiceAlternatives(alternatives, stageRef.current);
         if (!matchedCmd) continue;
 
         const commandKey =
-          matchedCmd.kind === "skip"
-            ? "skip"
-            : `orientation:${matchedCmd.orientation}`;
+          matchedCmd.kind === "orientation"
+            ? `orientation:${matchedCmd.orientation}`
+            : matchedCmd.kind === "duochrome"
+              ? `duochrome:${matchedCmd.value}`
+              : matchedCmd.kind === "action"
+                ? `action:${matchedCmd.value}`
+                : matchedCmd.kind;
+
         const now = performance.now();
 
         if (res.isFinal) {
@@ -322,7 +364,7 @@ export function useVoiceControl({
           !res.isFinal;
         if (sameAsRecentDedupe) continue;
 
-        if (now - lastCommandAtRef.current < COMMAND_COOLDOWN_MS) continue;
+        if (now - lastCommandAtRef.current < SAME_TRIAL_DEBOUNCE_MS) continue;
 
         lastCommandAtRef.current = now;
         lastDedupeKeyRef.current = commandKey;
@@ -331,7 +373,7 @@ export function useVoiceControl({
           handledInterimKeys.set(i, commandKey);
         }
 
-        const raw = getVoiceCommandHeardLabel(matchedCmd);
+        const raw = primaryRaw || getVoiceCommandHeardLabel(matchedCmd);
         const targetLabel = getVoiceCommandTargetLabel(matchedCmd);
         setHeardFeedback({
           raw,
@@ -339,7 +381,11 @@ export function useVoiceControl({
           command: matchedCmd,
           timestamp: Date.now(),
         });
-        onCommandRef.current(matchedCmd);
+
+        onStageCommandRef.current?.(matchedCmd);
+        if (matchedCmd.kind === "orientation" || matchedCmd.kind === "skip") {
+          onCommandRef.current?.(matchedCmd);
+        }
       }
     };
 
@@ -347,7 +393,6 @@ export function useVoiceControl({
       if (recognitionRef.current !== recognition) return;
       recognitionRef.current = null;
 
-      // Avoid double-restarting or stacking a shorter backoff while a network retry is pending
       if (errorRetryQueuedRef.current) return;
 
       const transition = reduceVoiceEnd(
@@ -369,14 +414,12 @@ export function useVoiceControl({
       }
     };
 
-    // Call start() synchronously in this frame so browser user-gesture activation is preserved
     try {
       setStatus("starting");
       recognition.start();
     } catch (err) {
       const name = err instanceof Error ? err.name : "";
-      const errCode =
-        name === "NotAllowedError" ? "not-allowed" : "unknown";
+      const errCode = name === "NotAllowedError" ? "not-allowed" : "unknown";
       const transition = reduceVoiceError(retryStateRef.current, errCode);
       applyRetryState(transition.state);
       if (transition.state.fatalStop) {
@@ -413,13 +456,10 @@ export function useVoiceControl({
     };
     setActive(false);
     setStatus("idle");
+    setLiveTranscript("");
     setErrorMessage(null);
   }, [clearRestartTimer, detachAndStopRecognition]);
 
-  /**
-   * Call synchronously inside a button click handler so Chrome, Edge, and iOS
-   * Safari honor the required user gesture for microphone / speech activation.
-   */
   const enable = useCallback(() => {
     if (!supported) {
       setStatus("unsupported");
@@ -430,6 +470,7 @@ export function useVoiceControl({
     retryStateRef.current = createVoiceRetryState();
     activeRef.current = true;
     setActive(true);
+    setLiveTranscript("");
     setErrorMessage(null);
     setStatus("starting");
     startSession();
@@ -443,7 +484,6 @@ export function useVoiceControl({
     }
   }, [disable, enable]);
 
-  // Teardown only when component unmounts or stage pauses (never auto-starts inside useEffect)
   useEffect(() => {
     if (!canListen && activeRef.current) {
       activeRef.current = false;
@@ -456,6 +496,7 @@ export function useVoiceControl({
       const t = window.setTimeout(() => {
         setActive(false);
         setStatus("idle");
+        setLiveTranscript("");
         setErrorMessage(null);
       }, 0);
       return () => window.clearTimeout(t);
@@ -481,6 +522,7 @@ export function useVoiceControl({
     active: supported && canListen ? active : false,
     status: effectiveStatus,
     listening: effectiveStatus === "listening",
+    liveTranscript: canListen && active ? liveTranscript : "",
     lastHeard: heardFeedback?.raw ?? null,
     heardFeedback: canListen && active ? heardFeedback : null,
     errorMessage: supported && canListen ? errorMessage : null,

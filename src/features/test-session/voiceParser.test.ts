@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseVoiceCommand } from "./voiceParser";
+import { parseVoiceAlternatives, parseVoiceCommand } from "./voiceParser";
 
 describe("voice command parser", () => {
   it("parses core directional words case-insensitively", () => {
@@ -9,28 +9,36 @@ describe("voice command parser", () => {
     expect(parseVoiceCommand("Right")).toMatchObject({ kind: "orientation", orientation: "right" });
   });
 
-  it("maps Tumbling E visual shapes W / M / E / 3 and homophones", () => {
+  it("maps Tumbling E visual shapes W / M / E / 3, punctuation, and Indian/global homophones", () => {
     // W -> up
     expect(parseVoiceCommand("W")).toMatchObject({ kind: "orientation", orientation: "up" });
+    expect(parseVoiceCommand("W.")).toMatchObject({ kind: "orientation", orientation: "up" });
     expect(parseVoiceCommand("double u")).toMatchObject({ kind: "orientation", orientation: "up" });
     expect(parseVoiceCommand("double you")).toMatchObject({ kind: "orientation", orientation: "up" });
+    expect(parseVoiceCommand("double")).toMatchObject({ kind: "orientation", orientation: "up" });
     expect(parseVoiceCommand("dub")).toMatchObject({ kind: "orientation", orientation: "up" });
+    expect(parseVoiceCommand("dablu")).toMatchObject({ kind: "orientation", orientation: "up" });
     expect(parseVoiceCommand("letter w")).toMatchObject({ kind: "orientation", orientation: "up" });
     // M -> down
     expect(parseVoiceCommand("M")).toMatchObject({ kind: "orientation", orientation: "down" });
     expect(parseVoiceCommand("em")).toMatchObject({ kind: "orientation", orientation: "down" });
     expect(parseVoiceCommand("am")).toMatchObject({ kind: "orientation", orientation: "down" });
+    expect(parseVoiceCommand("yam")).toMatchObject({ kind: "orientation", orientation: "down" });
     expect(parseVoiceCommand("letter m")).toMatchObject({ kind: "orientation", orientation: "down" });
     // 3 -> left
     expect(parseVoiceCommand("3")).toMatchObject({ kind: "orientation", orientation: "left" });
+    expect(parseVoiceCommand("3.")).toMatchObject({ kind: "orientation", orientation: "left" });
     expect(parseVoiceCommand("three")).toMatchObject({ kind: "orientation", orientation: "left" });
     expect(parseVoiceCommand("tree")).toMatchObject({ kind: "orientation", orientation: "left" });
     expect(parseVoiceCommand("free")).toMatchObject({ kind: "orientation", orientation: "left" });
+    expect(parseVoiceCommand("tri")).toMatchObject({ kind: "orientation", orientation: "left" });
     expect(parseVoiceCommand("number 3")).toMatchObject({ kind: "orientation", orientation: "left" });
     expect(parseVoiceCommand("number three")).toMatchObject({ kind: "orientation", orientation: "left" });
     // E -> right
     expect(parseVoiceCommand("E")).toMatchObject({ kind: "orientation", orientation: "right" });
     expect(parseVoiceCommand("ee")).toMatchObject({ kind: "orientation", orientation: "right" });
+    expect(parseVoiceCommand("ea")).toMatchObject({ kind: "orientation", orientation: "right" });
+    expect(parseVoiceCommand("ye")).toMatchObject({ kind: "orientation", orientation: "right" });
     expect(parseVoiceCommand("letter e")).toMatchObject({ kind: "orientation", orientation: "right" });
     expect(parseVoiceCommand("he")).toMatchObject({ kind: "orientation", orientation: "right" });
     expect(parseVoiceCommand("key")).toMatchObject({ kind: "orientation", orientation: "right" });
@@ -77,5 +85,53 @@ describe("voice command parser", () => {
     expect(parseVoiceCommand("hello testing")).toBeNull();
     expect(parseVoiceCommand("compass")).toBeNull();
     expect(parseVoiceCommand("")).toBeNull();
+  });
+
+  it("inspects multi-alternative arrays and prioritizes skip across all alternatives", () => {
+    expect(parseVoiceAlternatives(["dub", "double you"], "acuity")).toMatchObject({
+      kind: "orientation",
+      orientation: "up",
+    });
+    expect(parseVoiceAlternatives(["uhh", "tri."], "acuity")).toMatchObject({
+      kind: "orientation",
+      orientation: "left",
+    });
+    expect(parseVoiceAlternatives(["see", "can't see"], "acuity")).toMatchObject({
+      kind: "skip",
+    });
+    expect(parseVoiceAlternatives(["noise", "yam"], "near")).toMatchObject({
+      kind: "orientation",
+      orientation: "down",
+    });
+  });
+
+  it("parses stage-aware voice commands for intermission, duochrome, and astigmatism", () => {
+    expect(parseVoiceAlternatives(["start"], "intermission")).toMatchObject({
+      kind: "action",
+      value: "continue",
+    });
+    expect(parseVoiceAlternatives(["ready"], "intermission")).toMatchObject({
+      kind: "action",
+      value: "continue",
+    });
+    expect(parseVoiceAlternatives(["red."], "duochrome")).toMatchObject({
+      kind: "duochrome",
+      value: "red",
+    });
+    expect(parseVoiceAlternatives(["green"], "duochrome")).toMatchObject({
+      kind: "duochrome",
+      value: "green",
+    });
+    expect(parseVoiceAlternatives(["both equal"], "duochrome")).toMatchObject({
+      kind: "duochrome",
+      value: "equal",
+    });
+    expect(parseVoiceAlternatives(["all sharp"], "astigmatism")).toMatchObject({
+      kind: "astigmatism_equal",
+    });
+    expect(parseVoiceAlternatives(["equal"], "astigmatism")).toMatchObject({
+      kind: "astigmatism_equal",
+    });
+    expect(parseVoiceAlternatives(["W"], "complete")).toBeNull();
   });
 });

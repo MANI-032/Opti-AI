@@ -1,22 +1,18 @@
 import { networkInterfaces } from "node:os";
 import { NextRequest, NextResponse } from "next/server";
 import {
+  getLastRemoteStageState,
   isValidSessionId,
   publishRemoteMessage,
   subscribeRemoteSession,
-  type RemoteCommandValue,
 } from "@/features/remote/sessionBus";
+import {
+  normalizeRemoteCommand,
+  sanitizeRemoteStageState,
+} from "@/features/remote/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const ALLOWED_COMMANDS = new Set<RemoteCommandValue>([
-  "up",
-  "down",
-  "left",
-  "right",
-  "skip",
-]);
 
 function getLanIpv4Addresses(): string[] {
   const nets = networkInterfaces();
@@ -102,6 +98,7 @@ export async function POST(req: NextRequest) {
     sessionId?: unknown;
     type?: unknown;
     command?: unknown;
+    stageState?: unknown;
     label?: unknown;
     prompt?: unknown;
   };
@@ -119,25 +116,42 @@ export async function POST(req: NextRequest) {
   }
 
   if (body.type === "command") {
-    const cmd = typeof body.command === "string" ? body.command : "";
-    if (!ALLOWED_COMMANDS.has(cmd as RemoteCommandValue)) {
+    const cmd = normalizeRemoteCommand(body.command);
+    if (!cmd) {
       return NextResponse.json({ error: "Invalid command" }, { status: 400 });
+    }
+    if (cmd.type === "sync_request") {
+      const latest = getLastRemoteStageState(sessionId);
+      publishRemoteMessage(sessionId, {
+        type: "state",
+        sessionId,
+        stageState: latest,
+        label: latest.title,
+        prompt: latest.instruction,
+        timestamp: Date.now(),
+      });
     }
     publishRemoteMessage(sessionId, {
       type: "command",
       sessionId,
-      command: cmd as RemoteCommandValue,
+      command: cmd,
       timestamp: Date.now(),
     });
     return NextResponse.json({ ok: true });
   }
 
   if (body.type === "state") {
+    const sanitized = sanitizeRemoteStageState(body.stageState);
     publishRemoteMessage(sessionId, {
       type: "state",
       sessionId,
-      label: typeof body.label === "string" ? body.label.slice(0, 60) : undefined,
-      prompt: typeof body.prompt === "string" ? body.prompt.slice(0, 140) : undefined,
+      stageState: sanitized ?? undefined,
+      label:
+        sanitized?.title ??
+        (typeof body.label === "string" ? body.label.slice(0, 80) : undefined),
+      prompt:
+        sanitized?.instruction ??
+        (typeof body.prompt === "string" ? body.prompt.slice(0, 180) : undefined),
       timestamp: Date.now(),
     });
     return NextResponse.json({ ok: true });

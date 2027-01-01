@@ -2,36 +2,115 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import type { RemoteCommandValue, RemoteMessage } from "./sessionBus";
+import type { RemoteMessage } from "./sessionBus";
+import {
+  normalizeRemoteCommand,
+  sanitizeRemoteStageState,
+  type RemoteCommand,
+  type RemoteStageState,
+} from "./types";
 
 export type RemoteTransport = "supabase" | "sse" | "none";
 
 export interface UseRemoteControllerOptions {
   sessionId: string | null;
-  onCommand?: (command: RemoteCommandValue) => void;
+  stageState?: RemoteStageState | null;
+  onCommand?: (command: RemoteCommand) => void;
 }
 
 /**
- * Dual-transport Phone-as-Remote hook:
+ * Dual-transport host Phone-as-Remote hook:
  * - Uses Supabase Realtime Broadcast (`optiai-remote:<sessionId>`) when configured,
  *   enabling worldwide pairing over 4G/5G and static Netlify hosting.
  * - Falls back automatically to `/api/remote` local SSE when Supabase is unconfigured.
+ * - Automatically replies to `sync_request` (and phone `paired` events) with the
+ *   latest `stageState` so opening or refreshing `/remote` mid-test hydrates immediately.
  */
 export function useRemoteController({
   sessionId,
+  stageState = null,
   onCommand,
 }: UseRemoteControllerOptions) {
   const [connected, setConnected] = useState(false);
   const [phoneConnected, setPhoneConnected] = useState(false);
-  const [lastCommand, setLastCommand] = useState<RemoteCommandValue | null>(null);
+  const [lastCommand, setLastCommand] = useState<RemoteCommand | null>(null);
   const [transport, setTransport] = useState<RemoteTransport>("none");
 
   const onCommandRef = useRef(onCommand);
-  const channelRef = useRef<ReturnType<NonNullable<ReturnType<typeof getSupabaseBrowserClient>>["channel"]> | null>(null);
+  const latestStageStateRef = useRef<RemoteStageState | null>(stageState);
+  const channelRef = useRef<ReturnType<
+    NonNullable<ReturnType<typeof getSupabaseBrowserClient>>["channel"]
+  > | null>(null);
 
   useEffect(() => {
     onCommandRef.current = onCommand;
   }, [onCommand]);
+
+  useEffect(() => {
+    latestStageStateRef.current = stageState;
+  }, [stageState]);
+
+  const sendStageState = useCallback(
+    (state: RemoteStageState) => {
+      if (!sessionId) return;
+      const sanitized = sanitizeRemoteStageState(state);
+      if (!sanitized) return;
+      latestStageStateRef.current = sanitized;
+
+      if (channelRef.current) {
+        void channelRef.current.send({
+          type: "broadcast",
+          event: "state",
+          payload: {
+            stageState: sanitized,
+            label: sanitized.title,
+            prompt: sanitized.instruction,
+            timestamp: Date.now(),
+          },
+        });
+        return;
+      }
+
+      void fetch("/api/remote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId,
+          type: "state",
+          stageState: sanitized,
+          label: sanitized.title,
+          prompt: sanitized.instruction,
+        }),
+      }).catch(() => {
+        // Silent no-op on static export when Supabase is unconfigured
+      });
+    },
+    [sessionId]
+  );
+
+  // Backward-compatible simple updater for any remaining callers
+  const sendStateUpdate = useCallback(
+    (label: string, prompt: string) => {
+      sendStageState({
+        stage: latestStageStateRef.current?.stage ?? "acuity",
+        title: label,
+        instruction: prompt,
+      });
+    },
+    [sendStageState]
+  );
+
+  // Automatically re-broadcast whenever the host's structured stageState changes
+  const stageJson = stageState ? JSON.stringify(stageState) : null;
+  useEffect(() => {
+    if (!sessionId || !connected || !stageJson) return;
+    try {
+      const parsed = JSON.parse(stageJson) as RemoteStageState;
+      sendStageState(parsed);
+    } catch {
+      // Ignore malformed JSON
+    }
+  }, [sessionId, connected, stageJson, sendStageState]);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -40,6 +119,13 @@ export function useRemoteController({
     let cancelled = false;
     let source: EventSource | null = null;
 
+    const replyWithCurrentState = () => {
+      const current = latestStageStateRef.current;
+      if (current) {
+        sendStageState(current);
+      }
+    };
+
     const startSseFallback = () => {
       if (cancelled) return;
       setTransport("sse");
@@ -47,7 +133,10 @@ export function useRemoteController({
         `/api/remote?session=${encodeURIComponent(sessionId)}&role=desktop`
       );
       source.onopen = () => {
-        if (!cancelled) setConnected(true);
+        if (!cancelled) {
+          setConnected(true);
+          replyWithCurrentState();
+        }
       };
       source.onerror = () => {
         if (!cancelled) setConnected(false);
@@ -57,12 +146,20 @@ export function useRemoteController({
           const msg = JSON.parse(event.data) as RemoteMessage;
           if (msg.type === "connected" && msg.label === "Phone Connected") {
             setPhoneConnected(true);
+            replyWithCurrentState();
           } else if (msg.type === "paired") {
             setPhoneConnected(true);
+            replyWithCurrentState();
           } else if (msg.type === "command" && msg.command) {
-            setLastCommand(msg.command);
+            const cmd = normalizeRemoteCommand(msg.command);
+            if (!cmd) return;
             setPhoneConnected(true);
-            onCommandRef.current?.(msg.command);
+            if (cmd.type === "sync_request") {
+              replyWithCurrentState();
+            } else {
+              setLastCommand(cmd);
+              onCommandRef.current?.(cmd);
+            }
           }
         } catch {
           // ignore malformed ping
@@ -78,13 +175,21 @@ export function useRemoteController({
 
       channel
         .on("broadcast", { event: "paired" }, () => {
-          if (!cancelled) setPhoneConnected(true);
+          if (cancelled) return;
+          setPhoneConnected(true);
+          replyWithCurrentState();
         })
         .on("broadcast", { event: "command" }, (payload) => {
-          const cmd = (payload?.payload as { command?: RemoteCommandValue } | undefined)?.command;
-          if (!cancelled && cmd) {
+          if (cancelled) return;
+          const rawCmd = (payload?.payload as { command?: unknown } | undefined)
+            ?.command;
+          const cmd = normalizeRemoteCommand(rawCmd);
+          if (!cmd) return;
+          setPhoneConnected(true);
+          if (cmd.type === "sync_request") {
+            replyWithCurrentState();
+          } else {
             setLastCommand(cmd);
-            setPhoneConnected(true);
             onCommandRef.current?.(cmd);
           }
         })
@@ -93,6 +198,7 @@ export function useRemoteController({
           if (status === "SUBSCRIBED") {
             setTransport("supabase");
             setConnected(true);
+            replyWithCurrentState();
           } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
             void client.removeChannel(channel);
             channelRef.current = null;
@@ -114,42 +220,14 @@ export function useRemoteController({
       }
       setConnected(false);
     };
-  }, [sessionId]);
-
-  const sendStateUpdate = useCallback(
-    (label: string, prompt: string) => {
-      if (!sessionId) return;
-
-      if (channelRef.current) {
-        void channelRef.current.send({
-          type: "broadcast",
-          event: "state",
-          payload: { label, prompt, timestamp: Date.now() },
-        });
-        return;
-      }
-
-      void fetch("/api/remote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sessionId,
-          type: "state",
-          label,
-          prompt,
-        }),
-      }).catch(() => {
-        // Silent no-op if unconfigured or on static export
-      });
-    },
-    [sessionId]
-  );
+  }, [sessionId, sendStageState]);
 
   return {
     connected: sessionId ? connected : false,
     phoneConnected: sessionId ? phoneConnected : false,
     lastCommand: sessionId ? lastCommand : null,
     transport: sessionId ? transport : "none",
+    sendStageState,
     sendStateUpdate,
   };
 }
