@@ -393,9 +393,11 @@ export default function ClinicKioskPage() {
                 <h1 className="text-2xl font-bold tracking-tight text-slate-900">
                   {clinicBrand.trim()
                     ? `${clinicBrand.trim()}`
-                    : lang === "te"
-                      ? "OptiAI క్లినిక్ & ఆప్టికల్ కియోస్క్"
-                      : "OptiAI Clinic & Optical Kiosk"}
+                    : lang === "hi"
+                      ? "OptiAI क्लिनिक एवं ऑप्टिकल कियोस्क"
+                      : lang === "te"
+                        ? "OptiAI క్లినిక్ & ఆప్టికల్ కియోస్క్"
+                        : "OptiAI Clinic & Optical Kiosk"}
                 </h1>
                 <p className="text-xs text-slate-500">
                   {clinicBrand.trim()
@@ -423,25 +425,41 @@ export default function ClinicKioskPage() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <SpatialCard className="p-4" maxTiltDeg={4}>
             <div className="text-[11px] font-medium text-slate-500">
-              {lang === "te" ? "ఈరోజు పరీక్షించినవారు" : "Screened Today"}
+              {lang === "hi"
+                ? "आज की जाँच"
+                : lang === "te"
+                  ? "ఈరోజు పరీక్షించినవారు"
+                  : "Screened Today"}
             </div>
             <div className="mt-1 font-mono text-2xl font-bold text-slate-900">{queue.length}</div>
           </SpatialCard>
           <SpatialCard className="border-emerald-200/90 bg-emerald-50/75 p-4" maxTiltDeg={4}>
             <div className="text-[11px] font-semibold text-emerald-800">
-              {lang === "te" ? "ఆకుపచ్చ — సాధారణం" : "GREEN — Normal"}
+              {lang === "hi"
+                ? "हरा — सामान्य"
+                : lang === "te"
+                  ? "ఆకుపచ్చ — సాధారణం"
+                  : "GREEN — Normal"}
             </div>
             <div className="mt-1 font-mono text-2xl font-bold text-emerald-900">{greenCount}</div>
           </SpatialCard>
           <SpatialCard className="border-amber-200/90 bg-amber-50/75 p-4" maxTiltDeg={4}>
             <div className="text-[11px] font-semibold text-amber-800">
-              {lang === "te" ? "పసుపు — కంటి పరీక్ష సూచన" : "AMBER — Optometrist"}
+              {lang === "hi"
+                ? "पीला — जाँच सुझाव"
+                : lang === "te"
+                  ? "పసుపు — కంటి పరీక్ష సూచన"
+                  : "AMBER — Optometrist"}
             </div>
             <div className="mt-1 font-mono text-2xl font-bold text-amber-900">{amberCount}</div>
           </SpatialCard>
           <SpatialCard className="border-rose-200/90 bg-rose-50/75 p-4" maxTiltDeg={4}>
             <div className="text-[11px] font-semibold text-rose-800">
-              {lang === "te" ? "ఎరుపు — తక్షణ రిఫరల్" : "RED — Urgent Refer"}
+              {lang === "hi"
+                ? "लाल — त्वरित रेफरल"
+                : lang === "te"
+                  ? "ఎరుపు — తక్షణ రిఫరల్"
+                  : "RED — Urgent Refer"}
             </div>
             <div className="mt-1 font-mono text-2xl font-bold text-rose-900">{redCount}</div>
           </SpatialCard>

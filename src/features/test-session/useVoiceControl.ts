@@ -83,8 +83,8 @@ export interface UseVoiceControlOptions {
   canListen?: boolean;
   /** Active screening stage so voice adapts to intermission / duochrome / astigmatism / acuity. */
   stage?: VoiceStage;
-  /** UI language ("en" or "te"): uses "te-IN" in Telugu mode while keeping English W/M/E/3. */
-  lang?: "en" | "te";
+  /** UI language ("en", "te", or "hi"): uses "te-IN"/"hi-IN" while keeping English W/M/E/3. */
+  lang?: "en" | "te" | "hi";
   /** Changing this key (e.g. trial counter or stage change) resets per-trial debounce cleanly. */
   trialKey?: string | number;
   /** Callback for directional/skip commands (acuity, contrast, near). */
@@ -183,7 +183,7 @@ export function useVoiceControl({
   const onCommandRef = useRef(onCommand);
   const onStageCommandRef = useRef(onStageCommand);
   const stageRef = useRef<VoiceStage>(stage);
-  const langRef = useRef<"en" | "te">(lang);
+  const langRef = useRef<"en" | "te" | "hi">(lang);
   const canListenRef = useRef(canListen);
   const activeRef = useRef(false);
   const retryStateRef = useRef<VoiceRetryState>(createVoiceRetryState());
@@ -290,9 +290,11 @@ export function useVoiceControl({
     recognition.lang =
       langRef.current === "te"
         ? "te-IN"
-        : typeof navigator !== "undefined" && navigator.language
-          ? navigator.language
-          : "en-IN";
+        : langRef.current === "hi"
+          ? "hi-IN"
+          : typeof navigator !== "undefined" && navigator.language
+            ? navigator.language
+            : "en-IN";
 
     recognition.onstart = () => {
       if (recognitionRef.current !== recognition || !activeRef.current) return;

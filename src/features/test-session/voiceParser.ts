@@ -41,6 +41,11 @@ export const ORIENTATION_META: Record<Orientation, OrientationMeta> = {
  * "can't see" or "cannot see" never trigger "E" ("see").
  */
 const SKIP_PHRASES = [
+  "दिखाई नहीं दे रहा",
+  "नहीं दिख रहा",
+  "पता नहीं",
+  "स्किप",
+  "nahi dikh raha",
   "కనిపించడం లేదు",
   "కనబడటం లేదు",
   "తెలియదు",
@@ -63,6 +68,10 @@ const SKIP_PHRASES = [
 ];
 
 const INTERMISSION_START_PHRASES = [
+  "शुरू",
+  "स्टार्ट",
+  "आगे",
+  "shuru",
   "ప్రారంభించు",
   "మొదలుపెట్టు",
   "స్టార్ట్",
@@ -76,6 +85,9 @@ const INTERMISSION_START_PHRASES = [
 ];
 
 const ASTIGMATISM_EQUAL_PHRASES = [
+  "सभी बराबर",
+  "बराबर",
+  "समान",
   "అన్నీ సమానం",
   "అన్ని సమానం",
   "సమానంగా ఉన్నాయి",
@@ -102,13 +114,17 @@ const DUOCHROME_SINGLE_MAP: Record<
 > = {
   red: { kind: "duochrome", value: "red", matchedToken: "red" },
   read: { kind: "duochrome", value: "red", matchedToken: "read→Red" },
+  "लाल": { kind: "duochrome", value: "red", matchedToken: "लाल→Red" },
   "ఎరుపు": { kind: "duochrome", value: "red", matchedToken: "ఎరుపు→Red" },
   green: { kind: "duochrome", value: "green", matchedToken: "green" },
+  "हरा": { kind: "duochrome", value: "green", matchedToken: "हरा→Green" },
   "ఆకుపచ్చ": { kind: "duochrome", value: "green", matchedToken: "ఆకుపచ్చ→Green" },
   "పచ్చ": { kind: "duochrome", value: "green", matchedToken: "పచ్చ→Green" },
   equal: { kind: "duochrome", value: "equal", matchedToken: "equal" },
   same: { kind: "duochrome", value: "equal", matchedToken: "same→Equal" },
   both: { kind: "duochrome", value: "equal", matchedToken: "both→Equal" },
+  "बराबर": { kind: "duochrome", value: "equal", matchedToken: "बराबर→Equal" },
+  "समान": { kind: "duochrome", value: "equal", matchedToken: "समान→Equal" },
   "సమానం": { kind: "duochrome", value: "equal", matchedToken: "సమానం→Equal" },
   "రెండూ": { kind: "duochrome", value: "equal", matchedToken: "రెండూ→Equal" },
 };
@@ -141,6 +157,9 @@ const SINGLE_TOKEN_MAP: Record<string, Exclude<VoiceCommand, null>> = {
   "పైన": { kind: "orientation", orientation: "up", matchedToken: "పైన→W ↑" },
   paiki: { kind: "orientation", orientation: "up", matchedToken: "paiki→W ↑" },
   paina: { kind: "orientation", orientation: "up", matchedToken: "paina→W ↑" },
+  "ऊपर": { kind: "orientation", orientation: "up", matchedToken: "ऊपर→W ↑" },
+  upar: { kind: "orientation", orientation: "up", matchedToken: "upar→W ↑" },
+  oopar: { kind: "orientation", orientation: "up", matchedToken: "oopar→W ↑" },
   // M / Down (90 deg)
   m: { kind: "orientation", orientation: "down", matchedToken: "M" },
   em: { kind: "orientation", orientation: "down", matchedToken: "em→M ↓" },
@@ -154,6 +173,9 @@ const SINGLE_TOKEN_MAP: Record<string, Exclude<VoiceCommand, null>> = {
   "క్రిందికి": { kind: "orientation", orientation: "down", matchedToken: "క్రిందికి→M ↓" },
   kindiki: { kind: "orientation", orientation: "down", matchedToken: "kindiki→M ↓" },
   kinda: { kind: "orientation", orientation: "down", matchedToken: "kinda→M ↓" },
+  "नीचे": { kind: "orientation", orientation: "down", matchedToken: "नीचे→M ↓" },
+  niche: { kind: "orientation", orientation: "down", matchedToken: "niche→M ↓" },
+  neeche: { kind: "orientation", orientation: "down", matchedToken: "neeche→M ↓" },
   // 3 / Left (180 deg)
   "3": { kind: "orientation", orientation: "left", matchedToken: "3" },
   three: { kind: "orientation", orientation: "left", matchedToken: "three→3 ←" },
@@ -167,6 +189,11 @@ const SINGLE_TOKEN_MAP: Record<string, Exclude<VoiceCommand, null>> = {
   "ఎడమవైపు": { kind: "orientation", orientation: "left", matchedToken: "ఎడమవైపు→3 ←" },
   edama: { kind: "orientation", orientation: "left", matchedToken: "edama→3 ←" },
   yedama: { kind: "orientation", orientation: "left", matchedToken: "yedama→3 ←" },
+  "बाएँ": { kind: "orientation", orientation: "left", matchedToken: "बाएँ→3 ←" },
+  "बाएं": { kind: "orientation", orientation: "left", matchedToken: "बाएं→3 ←" },
+  "बाया": { kind: "orientation", orientation: "left", matchedToken: "बाया→3 ←" },
+  baye: { kind: "orientation", orientation: "left", matchedToken: "baye→3 ←" },
+  baayen: { kind: "orientation", orientation: "left", matchedToken: "baayen→3 ←" },
   // E / Right (0 deg)
   e: { kind: "orientation", orientation: "right", matchedToken: "E" },
   ee: { kind: "orientation", orientation: "right", matchedToken: "ee→E →" },
@@ -183,6 +210,11 @@ const SINGLE_TOKEN_MAP: Record<string, Exclude<VoiceCommand, null>> = {
   "కుడి": { kind: "orientation", orientation: "right", matchedToken: "కుడి→E →" },
   "కుడివైపు": { kind: "orientation", orientation: "right", matchedToken: "కుడివైపు→E →" },
   kudi: { kind: "orientation", orientation: "right", matchedToken: "kudi→E →" },
+  "दाएँ": { kind: "orientation", orientation: "right", matchedToken: "दाएँ→E →" },
+  "दाएं": { kind: "orientation", orientation: "right", matchedToken: "दाएं→E →" },
+  "दाया": { kind: "orientation", orientation: "right", matchedToken: "दाया→E →" },
+  daye: { kind: "orientation", orientation: "right", matchedToken: "daye→E →" },
+  daayen: { kind: "orientation", orientation: "right", matchedToken: "daayen→E →" },
   // Skip single-token fallback
   blur: { kind: "skip", matchedToken: "blur" },
 };
@@ -199,7 +231,7 @@ function containsWholePhrase(cleaned: string, phrase: string): boolean {
 function normalizeTranscript(rawTranscript: string): string {
   return rawTranscript
     .toLowerCase()
-    .replace(/[^a-z0-9\u0C00-\u0C7F'\s]/g, " ")
+    .replace(/[^a-z0-9\u0900-\u097F\u0C00-\u0C7F'\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

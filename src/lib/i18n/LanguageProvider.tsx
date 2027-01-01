@@ -36,7 +36,8 @@ function readStoredLang(): AppLanguage {
   if (typeof window === "undefined") return "en";
   try {
     const val = window.localStorage.getItem(STORAGE_KEY);
-    return val === "te" ? "te" : "en";
+    if (val === "te" || val === "hi") return val;
+    return "en";
   } catch {
     return "en";
   }
@@ -70,7 +71,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toggleLang = useCallback(() => {
-    setLang(lang === "en" ? "te" : "en");
+    setLang(lang === "en" ? "te" : lang === "te" ? "hi" : "en");
   }, [lang, setLang]);
 
   return (

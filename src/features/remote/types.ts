@@ -23,8 +23,8 @@ export interface RemoteStageState {
   progress?: string;
   /** Currently toggled meridian angles on the host astigmatism dial (0..165 in 15 deg steps). */
   astigmatismSelected?: number[];
-  /** Synced UI language so switching EN/తెలుగు on the host updates `/remote` live. */
-  lang?: "en" | "te";
+  /** Synced UI language so switching EN/తెలుగు/हिंदी on the host updates `/remote` live. */
+  lang?: "en" | "te" | "hi";
 }
 
 export type RemoteDirectionValue = "up" | "down" | "left" | "right" | "skip";
@@ -157,7 +157,7 @@ export function sanitizeRemoteStageState(input: unknown): RemoteStageState | nul
     ).sort((a, b) => a - b);
   }
 
-  if (obj.lang === "en" || obj.lang === "te") {
+  if (obj.lang === "en" || obj.lang === "te" || obj.lang === "hi") {
     state.lang = obj.lang;
   }
 

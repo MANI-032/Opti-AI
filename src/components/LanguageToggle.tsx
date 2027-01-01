@@ -56,6 +56,14 @@ export function LanguageToggle({
       >
         తెలుగు
       </button>
+      <button
+        type="button"
+        onClick={() => select("hi")}
+        aria-pressed={lang === "hi"}
+        className={lang === "hi" ? activeClass : inactiveClass}
+      >
+        हिंदी
+      </button>
     </div>
   );
 }

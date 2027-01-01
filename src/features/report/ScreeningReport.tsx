@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import {
   AlertTriangle,
   BookOpen,
@@ -628,6 +629,15 @@ export function ScreeningReport({
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href="/tryon"
+                    prefetch={false}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-900 shadow-2xs transition hover:bg-indigo-100"
+                  >
+                    <Glasses className="h-3.5 w-3.5 text-indigo-700" />
+                    Try On Frames ({estRight.formattedSph}
+                    {session.pdResult ? ` / ${Math.round(session.pdResult.binocularPdMm)} mm PD` : ""})
+                  </Link>
                   <a
                     href="https://www.google.com/maps/search/optometrist+eye+clinic+near+me"
                     target="_blank"

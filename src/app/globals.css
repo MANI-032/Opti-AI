@@ -18,8 +18,8 @@ body {
   background-color: var(--surface-canvas);
   color: var(--ink-primary);
   font-family: "Inter", "SF Pro Text", "Segoe UI", var(--font-telugu),
-    "Noto Sans Telugu", system-ui, -apple-system, BlinkMacSystemFont, Roboto,
-    sans-serif;
+    "Noto Sans Telugu", var(--font-devanagari), "Noto Sans Devanagari",
+    system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

@@ -12,16 +12,20 @@ import {
   ChevronUp,
   Compass,
   Eye,
+  Gamepad2,
+  Glasses,
   HeartPulse,
   Lock,
   Mic,
   Rocket,
+  Shield,
   Smartphone,
   Sparkles,
   SunMedium,
   X,
 } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
+import { DataVaultModal } from "@/components/DataVaultModal";
 import { DisclaimerBanner } from "@/components/DisclaimerBanner";
 import { IosInstallBanner } from "@/components/InstallPwaButton";
 import { SpatialBackdrop } from "@/components/spatial/SpatialBackdrop";
@@ -130,6 +134,7 @@ export default function HomePage() {
   const [activeReport, setActiveReport] = useState<StoredSession | null>(null);
   const [autoOpenCertForId, setAutoOpenCertForId] = useState<string | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showVaultModal, setShowVaultModal] = useState(false);
   const [activeWeights, setActiveWeights] = useState<CalibrationWeights>(
     DEFAULT_CALIBRATION_WEIGHTS
   );
@@ -737,32 +742,59 @@ export default function HomePage() {
                 <DisclaimerBanner />
               </div>
 
-              {/* Compact Mobile Quick Access to /coach, /calibration & /clinic */}
-              <div className="mt-5 grid grid-cols-3 gap-2 md:hidden">
-                <Link
-                  href="/coach"
-                  prefetch={false}
-                  className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-2.5 text-[11px] font-semibold text-slate-700 shadow-2xs"
+              {/* Explore Studios & DPDP/GDPR Privacy Vault Strip */}
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-200/80 pt-5 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href="/tryon"
+                    prefetch={false}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50"
+                  >
+                    <Glasses className="h-3.5 w-3.5 text-indigo-600" />
+                    AR Try-On
+                  </Link>
+                  <Link
+                    href="/games"
+                    prefetch={false}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50"
+                  >
+                    <Gamepad2 className="h-3.5 w-3.5 text-fuchsia-600" />
+                    Vision Gym
+                  </Link>
+                  <Link
+                    href="/coach"
+                    prefetch={false}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50"
+                  >
+                    <HeartPulse className="h-3.5 w-3.5 text-teal-700" />
+                    Eye Coach
+                  </Link>
+                  <Link
+                    href="/calibration"
+                    prefetch={false}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50 md:hidden"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-teal-700" />
+                    Calibration
+                  </Link>
+                  <Link
+                    href="/clinic"
+                    prefetch={false}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50 md:hidden"
+                  >
+                    <Building2 className="h-3.5 w-3.5 text-teal-700" />
+                    Clinic
+                  </Link>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowVaultModal(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-emerald-300 hover:bg-emerald-50/60"
                 >
-                  <HeartPulse className="h-3.5 w-3.5 text-teal-700" />
-                  Eye Coach
-                </Link>
-                <Link
-                  href="/calibration"
-                  prefetch={false}
-                  className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-2.5 text-[11px] font-semibold text-slate-700 shadow-2xs"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-teal-700" />
-                  Calibration
-                </Link>
-                <Link
-                  href="/clinic"
-                  prefetch={false}
-                  className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-2.5 text-[11px] font-semibold text-slate-700 shadow-2xs"
-                >
-                  <Building2 className="h-3.5 w-3.5 text-teal-700" />
-                  Clinic
-                </Link>
+                  <Shield className="h-3.5 w-3.5 text-emerald-700" />
+                  Data &amp; Privacy Vault
+                </button>
               </div>
             </main>
           </SpatialBackdrop>
@@ -902,6 +934,17 @@ export default function HomePage() {
             onStartNewTest={() => setView("calibration")}
           />
         </main>
+      )}
+
+      {showVaultModal && (
+        <DataVaultModal
+          onClose={() => setShowVaultModal(false)}
+          onDataChanged={() => {
+            setSessionState(loadSessions());
+            setProfilesOverride(loadFamilyProfiles());
+            setActiveProfileOverride(loadActiveProfileId());
+          }}
+        />
       )}
 
       {showAuthModal && (

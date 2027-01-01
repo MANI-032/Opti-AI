@@ -201,4 +201,42 @@ describe("voice command parser", () => {
       orientation: "up",
     });
   });
+
+  it("parses Hindi Devanagari and transliterated voice commands with skip priority", () => {
+    expect(parseVoiceCommand("ऊपर")).toMatchObject({ kind: "orientation", orientation: "up" });
+    expect(parseVoiceCommand("upar")).toMatchObject({ kind: "orientation", orientation: "up" });
+    expect(parseVoiceCommand("नीचे")).toMatchObject({ kind: "orientation", orientation: "down" });
+    expect(parseVoiceCommand("niche")).toMatchObject({ kind: "orientation", orientation: "down" });
+    expect(parseVoiceCommand("बाएँ")).toMatchObject({ kind: "orientation", orientation: "left" });
+    expect(parseVoiceCommand("बाएं")).toMatchObject({ kind: "orientation", orientation: "left" });
+    expect(parseVoiceCommand("दाएँ")).toMatchObject({ kind: "orientation", orientation: "right" });
+    expect(parseVoiceCommand("दाएं")).toMatchObject({ kind: "orientation", orientation: "right" });
+    expect(parseVoiceCommand("दिखाई नहीं दे रहा")).toMatchObject({ kind: "skip" });
+    expect(parseVoiceCommand("नहीं दिख रहा")).toMatchObject({ kind: "skip" });
+    expect(parseVoiceCommand("nahi dikh raha")).toMatchObject({ kind: "skip" });
+    expect(parseVoiceAlternatives(["शुरू"], "intermission")).toMatchObject({
+      kind: "action",
+      value: "continue",
+    });
+    expect(parseVoiceAlternatives(["लाल"], "duochrome")).toMatchObject({
+      kind: "duochrome",
+      value: "red",
+    });
+    expect(parseVoiceAlternatives(["हरा"], "duochrome")).toMatchObject({
+      kind: "duochrome",
+      value: "green",
+    });
+    expect(parseVoiceAlternatives(["बराबर"], "duochrome")).toMatchObject({
+      kind: "duochrome",
+      value: "equal",
+    });
+    expect(parseVoiceAlternatives(["सभी बराबर"], "astigmatism")).toMatchObject({
+      kind: "astigmatism_equal",
+    });
+    // Coexistence with English W/M/E/3
+    expect(parseVoiceAlternatives(["E", "दाएँ"], "acuity")).toMatchObject({
+      kind: "orientation",
+      orientation: "right",
+    });
+  });
 });

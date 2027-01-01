@@ -6,6 +6,8 @@ import {
   Building2,
   Cloud,
   Eye,
+  Gamepad2,
+  Glasses,
   HeartPulse,
   History,
   Lock,
@@ -97,7 +99,7 @@ export function AppHeader({
 
         <div className="flex items-center gap-1.5 sm:gap-2">
           <div
-            className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium xl:inline-flex ${
+            className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium 2xl:inline-flex ${
               isDark
                 ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200"
                 : "border-emerald-200 bg-emerald-50 text-emerald-800"
@@ -137,6 +139,36 @@ export function AppHeader({
           </button>
 
           <LanguageToggle variant={isDark ? "dark" : "light"} />
+
+          <Link
+            href="/tryon"
+            prefetch={false}
+            className={`hidden items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition xl:inline-flex ${
+              isDark
+                ? "border-white/15 bg-white/5 text-slate-200 hover:border-cyan-300/40 hover:bg-white/10"
+                : "border-slate-200 bg-white text-slate-700 shadow-xs hover:border-teal-300 hover:bg-teal-50/50 hover:text-teal-900"
+            }`}
+          >
+            <Glasses
+              className={`h-3.5 w-3.5 ${isDark ? "text-cyan-300" : "text-teal-700"}`}
+            />
+            <span>AR Try-On</span>
+          </Link>
+
+          <Link
+            href="/games"
+            prefetch={false}
+            className={`hidden items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition xl:inline-flex ${
+              isDark
+                ? "border-white/15 bg-white/5 text-slate-200 hover:border-cyan-300/40 hover:bg-white/10"
+                : "border-slate-200 bg-white text-slate-700 shadow-xs hover:border-teal-300 hover:bg-teal-50/50 hover:text-teal-900"
+            }`}
+          >
+            <Gamepad2
+              className={`h-3.5 w-3.5 ${isDark ? "text-cyan-300" : "text-teal-700"}`}
+            />
+            <span>Gym</span>
+          </Link>
 
           <Link
             href="/coach"

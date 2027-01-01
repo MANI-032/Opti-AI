@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans_Telugu } from "next/font/google";
+import { Noto_Sans_Devanagari, Noto_Sans_Telugu } from "next/font/google";
 import { PwaRegistrar } from "@/components/PwaRegistrar";
 import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
 import { SpatialProvider } from "@/lib/three/SpatialProvider";
@@ -9,6 +9,13 @@ const notoSansTelugu = Noto_Sans_Telugu({
   subsets: ["telugu", "latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-telugu",
+  display: "swap",
+});
+
+const notoSansDevanagari = Noto_Sans_Devanagari({
+  subsets: ["devanagari", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-devanagari",
   display: "swap",
 });
 
@@ -92,7 +99,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={notoSansTelugu.variable}>
+    <html lang="en" className={`${notoSansTelugu.variable} ${notoSansDevanagari.variable}`}>
       <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
         <script
           type="application/ld+json"
