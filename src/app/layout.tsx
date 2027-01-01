@@ -5,6 +5,7 @@ import {
   Noto_Sans_Telugu,
   Space_Grotesk,
 } from "next/font/google";
+import { CommandPalette } from "@/components/CommandPalette";
 import { PwaRegistrar } from "@/components/PwaRegistrar";
 import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
 import { SpatialProvider } from "@/lib/three/SpatialProvider";
@@ -129,7 +130,10 @@ export default function RootLayout({
         />
         <PwaRegistrar />
         <SpatialProvider>
-          <LanguageProvider>{children}</LanguageProvider>
+          <LanguageProvider>
+            {children}
+            <CommandPalette />
+          </LanguageProvider>
         </SpatialProvider>
       </body>
     </html>

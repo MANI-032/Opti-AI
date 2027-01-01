@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Check,
   Download,
@@ -10,6 +10,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { playCertificateReveal } from "@/lib/audio/spatialAudio";
 import { buildChallengeUrl } from "./challengeLink";
 import {
   buildCertificateShareText,
@@ -40,6 +41,10 @@ export function VisionCertificateModal({
   const [shareNote, setShareNote] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [challengeCopied, setChallengeCopied] = useState(false);
+
+  useEffect(() => {
+    playCertificateReveal();
+  }, []);
 
   const handleCopyChallenge = async () => {
     const origin =

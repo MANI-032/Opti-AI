@@ -20,6 +20,7 @@ import {
   computeCalibrationMetrics,
   logMarToHeightMm,
 } from "@/lib/optics";
+import { playCalibrationLock } from "@/lib/audio/spatialAudio";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import type { CalibrationMethod, ScreenCalibration } from "./types";
 
@@ -152,6 +153,7 @@ export function CardCalibrator({
 
   const handleConfirm = () => {
     if (method === "screen-diagonal" && diagMetrics) {
+      playCalibrationLock();
       onConfirm({
         boxWidthCssPx: diagMetrics.equivalentCardWidthPx,
         pixelsPerMm: diagMetrics.pixelsPerMm,
@@ -166,6 +168,7 @@ export function CardCalibrator({
     }
 
     const cardMetrics = computeCalibrationMetrics(clampedCardWidth, dpr);
+    playCalibrationLock();
     onConfirm({
       boxWidthCssPx: clampedCardWidth,
       pixelsPerMm: cardMetrics.pixelsPerMm,

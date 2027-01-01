@@ -17,6 +17,7 @@ import { LanguageToggle } from "@/components/LanguageToggle";
 import { SpatialBackdrop } from "@/components/spatial/SpatialBackdrop";
 import { SpatialCard } from "@/components/spatial/SpatialCard";
 import { BlinkMonitor } from "@/features/coach/BlinkMonitor";
+import { EnvironmentScanner } from "@/features/coach/EnvironmentScanner";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 
 function playGentleChime() {
@@ -408,6 +409,11 @@ export default function EyeCoachPage() {
         {/* Section 2: On-Device Webcam Blink-Rate Monitor */}
         <SpatialCard className="p-5 sm:p-6" disableTilt>
           <BlinkMonitor />
+        </SpatialCard>
+
+        {/* Section 3: Live Workspace Glare & Circadian Eye-Safety Scanner */}
+        <SpatialCard className="p-5 sm:p-6" disableTilt>
+          <EnvironmentScanner />
         </SpatialCard>
       </div>
     </SpatialBackdrop>

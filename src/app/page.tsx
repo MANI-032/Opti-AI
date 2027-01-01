@@ -25,6 +25,7 @@ import {
   Sparkles,
   Stethoscope,
   SunMedium,
+  Target,
   TrendingDown,
   Users,
   X,
@@ -719,11 +720,11 @@ export default function HomePage() {
 
                   {/* Refined Monospace Clinical Trust Strip */}
                   <div className="mt-6 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-mono text-[11px] font-medium text-[#CBD5E1]">
-                    <span>123+ Optical Tests</span>
+                    <span>133 Optical Tests</span>
                     <span className="text-white/25">·</span>
                     <span>Bayesian QUEST</span>
                     <span className="text-white/25">·</span>
-                    <span>15 Live Studios</span>
+                    <span>17 Live Studios</span>
                     <span className="text-white/25">·</span>
                     <span className="text-[#E2C275]">EN / తెలుగు / हिंदी</span>
                   </div>
@@ -911,6 +912,22 @@ export default function HomePage() {
               {/* Explore Studios & DPDP/GDPR Privacy Vault Strip */}
               <div className="mt-6 flex flex-wrap items-center justify-between gap-2.5 border-t border-white/[0.09] pt-6 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href="/atlas"
+                    prefetch={false}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2C275]/35 bg-[#E2C275]/[0.08] px-3 py-2 font-semibold text-[#F3D796] transition hover:border-[#E2C275]/60 hover:bg-[#E2C275]/[0.14]"
+                  >
+                    <Layers className="h-3.5 w-3.5 text-[#E2C275]" />
+                    3D Eye Atlas
+                  </Link>
+                  <Link
+                    href="/eyetrack"
+                    prefetch={false}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#38BDF8]/35 bg-[#38BDF8]/[0.08] px-3 py-2 font-semibold text-[#7DD3FC] transition hover:border-[#38BDF8]/60 hover:bg-[#38BDF8]/[0.14]"
+                  >
+                    <Target className="h-3.5 w-3.5 text-[#38BDF8]" />
+                    Gaze Lab
+                  </Link>
                   <Link
                     href="/lens-lab"
                     prefetch={false}

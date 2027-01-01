@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { Glasses, RotateCcw, Sparkles } from "lucide-react";
+import { playFoveaLock } from "@/lib/audio/spatialAudio";
 import { formatDiopter } from "@/lib/clinical/diopterEstimator";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import {
@@ -595,7 +596,13 @@ export function EyeOptics3DLab({
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() => setApplyLens((v) => !v)}
+          onClick={() =>
+            setApplyLens((v) => {
+              const next = !v;
+              if (next) playFoveaLock();
+              return next;
+            })
+          }
           disabled={!lensNeeded}
           className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition disabled:opacity-45 ${
             applyLens && lensNeeded
