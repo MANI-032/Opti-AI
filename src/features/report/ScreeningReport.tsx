@@ -35,7 +35,9 @@ import {
   downloadEyeCheckReminderIcs,
 } from "@/lib/calendar/reminderIcs";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { hasAnyRedFlag } from "@/features/safety/RedFlagTriage";
 import { downloadClinicalPdf } from "./generateClinicalPdf";
+import { VisionSimulator } from "./VisionSimulator";
 import { EyeSummaryCard } from "./EyeSummaryCard";
 import { LongitudinalChart } from "./LongitudinalChart";
 import { PsychometricChart } from "./PsychometricChart";
@@ -265,6 +267,21 @@ export function ScreeningReport({
         </div>
       </div>
 
+      {/* Urgent Red-Flag Banner when flagged pre-screening */}
+      {session.redFlags && hasAnyRedFlag(session.redFlags) && (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs leading-relaxed text-rose-950"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+          <p>
+            <strong className="font-bold">Urgent Eye Care Referral:</strong>{" "}
+            You reported sudden/painful eye symptoms before testing. Please see
+            an ophthalmologist promptly for an in-person clinical exam.
+          </p>
+        </div>
+      )}
+
       {/* Trustworthy optometry screening disclaimer right beneath header */}
       <div
         role="note"
@@ -486,6 +503,79 @@ export function ScreeningReport({
                 : "Optional 20-second clock dial checks uneven line sharpness."}
             </p>
           </div>
+        </div>
+
+        {/* Phase 5 Supplementary Clinical Screening Strip (PD / Amsler / Color Vision) */}
+        {(session.pdResult || session.amslerResult || session.colorVisionResult) && (
+          <div className="grid gap-3 sm:grid-cols-3">
+            {session.pdResult && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="text-[11px] font-medium text-slate-500">
+                  Pupillary Distance (PD)
+                </div>
+                <div className="mt-1 font-mono text-2xl font-bold text-slate-900">
+                  {session.pdResult.binocularPdMm.toFixed(1)} mm
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  OD {session.pdResult.monocularOdMm.toFixed(1)} · OS{" "}
+                  {session.pdResult.monocularOsMm.toFixed(1)} (±
+                  {session.pdResult.uncertaintyMm.toFixed(1)} mm)
+                </div>
+              </div>
+            )}
+            {session.amslerResult && (
+              <div
+                className={`rounded-2xl border p-4 ${
+                  session.amslerResult.status === "distortion_flagged"
+                    ? "border-rose-200 bg-rose-50"
+                    : "border-emerald-200 bg-emerald-50/70"
+                }`}
+              >
+                <div className="text-[11px] font-medium text-slate-600">
+                  Amsler Grid (Macular)
+                </div>
+                <div
+                  className={`mt-1 text-base font-bold ${
+                    session.amslerResult.status === "distortion_flagged"
+                      ? "text-rose-800"
+                      : "text-emerald-800"
+                  }`}
+                >
+                  {session.amslerResult.status === "distortion_flagged"
+                    ? "Distortion Flagged"
+                    : "Straight & Clear"}
+                </div>
+                <div className="text-[11px] text-slate-600">
+                  {session.amslerResult.summary}
+                </div>
+              </div>
+            )}
+            {session.colorVisionResult && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="text-[11px] font-medium text-slate-500">
+                  Color Vision Screening
+                </div>
+                <div className="mt-1 font-mono text-xl font-bold text-slate-900">
+                  {session.colorVisionResult.score}/{session.colorVisionResult.totalPlates}
+                </div>
+                <div className="text-[11px] text-slate-600">
+                  {session.colorVisionResult.category}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Interactive Live Vision Simulator */}
+        <div className="no-print">
+          <VisionSimulator
+            worseEyeLogMar={Math.max(
+              session.leftEye.estimate.mean,
+              session.rightEye.estimate.mean
+            )}
+            astigmatismAxisDeg={astigmatismResult?.estimatedAxisDeg ?? null}
+            contrastPercent={contrastResult?.thresholdPercent ?? null}
+          />
         </div>
 
         <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 px-5 py-3.5 text-xs text-slate-600">

@@ -10,6 +10,12 @@ import {
   saveFocalCalibration,
 } from "@/lib/storage/history";
 import { generateRemoteSessionId } from "@/features/remote/sessionBus";
+import {
+  EMPTY_RED_FLAGS,
+  RedFlagTriage,
+  type RedFlagSymptoms,
+} from "@/features/safety/RedFlagTriage";
+import type { OptotypeKind } from "@/lib/optics/crowding";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { RemotePairingModal } from "@/features/remote/RemotePairingModal";
 import { useRemoteController } from "@/features/remote/useRemoteController";
@@ -53,6 +59,12 @@ export function CalibrationStudio({
   const [includeContrast, setIncludeContrast] = useState(true);
   const [includeAstigmatism, setIncludeAstigmatism] = useState(true);
   const [includeRefraction, setIncludeRefraction] = useState(true);
+  const [includePd, setIncludePd] = useState(false);
+  const [includeAmsler, setIncludeAmsler] = useState(false);
+  const [includeColor, setIncludeColor] = useState(false);
+  const [optotypeKind, setOptotypeKind] = useState<OptotypeKind>("tumbling-e");
+  const [crowdedMode, setCrowdedMode] = useState(false);
+  const [redFlags, setRedFlags] = useState<RedFlagSymptoms>(EMPTY_RED_FLAGS);
   const [ageBracket, setAgeBracket] = useState<AgeBracket>("under-40");
   const [blurSymptom, setBlurSymptom] = useState<BlurSymptom>("far");
   const [remoteSessionId, setRemoteSessionId] = useState<string | null>(null);
@@ -115,6 +127,12 @@ export function CalibrationStudio({
       includeContrastTest: includeContrast,
       includeAstigmatismTest: includeAstigmatism,
       includeRefractionChecks: includeRefraction,
+      includePdMeasurement: includePd,
+      includeAmslerTest: includeAmsler,
+      includeColorVisionTest: includeColor,
+      optotypeKind,
+      crowdedMode,
+      redFlags,
       ageBracket,
       blurSymptom,
       remoteSessionId,
@@ -135,6 +153,9 @@ export function CalibrationStudio({
         <div className="h-px w-8 bg-slate-200 sm:w-14" />
         <StepPill index={3} label={t.calibration.step3} active={false} done={false} />
       </div>
+
+      {/* 10-Second Clinical Red-Flag Safety Triage */}
+      <RedFlagTriage flags={redFlags} onChange={setRedFlags} />
 
       <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
         {step === 1 ? (
@@ -159,6 +180,16 @@ export function CalibrationStudio({
             onToggleAstigmatism={setIncludeAstigmatism}
             includeRefraction={includeRefraction}
             onToggleRefraction={setIncludeRefraction}
+            includePd={includePd}
+            onTogglePd={setIncludePd}
+            includeAmsler={includeAmsler}
+            onToggleAmsler={setIncludeAmsler}
+            includeColor={includeColor}
+            onToggleColor={setIncludeColor}
+            optotypeKind={optotypeKind}
+            onChangeOptotypeKind={setOptotypeKind}
+            crowdedMode={crowdedMode}
+            onToggleCrowdedMode={setCrowdedMode}
             ageBracket={ageBracket}
             onChangeAgeBracket={setAgeBracket}
             blurSymptom={blurSymptom}

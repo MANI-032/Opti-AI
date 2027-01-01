@@ -11,8 +11,10 @@ import {
   ChevronUp,
   Compass,
   Glasses,
+  Grid3x3,
   Loader2,
   Lock,
+  Palette,
   RefreshCw,
   Ruler,
   Smartphone,
@@ -20,6 +22,7 @@ import {
   SunMedium,
 } from "lucide-react";
 import type { AgeBracket, BlurSymptom } from "@/lib/clinical/diopterEstimator";
+import type { OptotypeKind } from "@/lib/optics/crowding";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import {
   getMinRenderableLogMar,
@@ -50,6 +53,16 @@ interface TelemetryCalibratorProps {
   onToggleAstigmatism: (val: boolean) => void;
   includeRefraction: boolean;
   onToggleRefraction: (val: boolean) => void;
+  includePd: boolean;
+  onTogglePd: (val: boolean) => void;
+  includeAmsler: boolean;
+  onToggleAmsler: (val: boolean) => void;
+  includeColor: boolean;
+  onToggleColor: (val: boolean) => void;
+  optotypeKind: OptotypeKind;
+  onChangeOptotypeKind: (val: OptotypeKind) => void;
+  crowdedMode: boolean;
+  onToggleCrowdedMode: (val: boolean) => void;
   ageBracket: AgeBracket;
   onChangeAgeBracket: (val: AgeBracket) => void;
   blurSymptom: BlurSymptom;
@@ -79,6 +92,16 @@ export function TelemetryCalibrator({
   onToggleAstigmatism,
   includeRefraction,
   onToggleRefraction,
+  includePd,
+  onTogglePd,
+  includeAmsler,
+  onToggleAmsler,
+  includeColor,
+  onToggleColor,
+  optotypeKind,
+  onChangeOptotypeKind,
+  crowdedMode,
+  onToggleCrowdedMode,
   ageBracket,
   onChangeAgeBracket,
   blurSymptom,
@@ -486,6 +509,62 @@ export function TelemetryCalibrator({
                 checked={includeAstigmatism}
                 onChange={onToggleAstigmatism}
               />
+              <CheckToggle
+                icon={<Ruler className="h-3.5 w-3.5 text-teal-700" />}
+                label="Pupillary Distance (PD)"
+                meta="Webcam · mm"
+                checked={includePd}
+                onChange={onTogglePd}
+              />
+              <CheckToggle
+                icon={<Grid3x3 className="h-3.5 w-3.5 text-teal-700" />}
+                label="Amsler Grid (Macular)"
+                meta="~20 sec"
+                checked={includeAmsler}
+                onChange={onToggleAmsler}
+              />
+              <CheckToggle
+                icon={<Palette className="h-3.5 w-3.5 text-teal-700" />}
+                label="Color Vision (6 Plates)"
+                meta="~35 sec"
+                checked={includeColor}
+                onChange={onToggleColor}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-[11px]">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={crowdedMode}
+                    onChange={(e) => onToggleCrowdedMode(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded accent-teal-700"
+                  />
+                  ISO 8596 Crowded Bars
+                </label>
+                <div className="inline-flex rounded-md bg-slate-200/80 p-0.5 font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => onChangeOptotypeKind("tumbling-e")}
+                    className={`rounded px-2 py-0.5 ${
+                      optotypeKind === "tumbling-e"
+                        ? "bg-white text-slate-900 shadow-2xs"
+                        : "text-slate-600"
+                    }`}
+                  >
+                    E
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeOptotypeKind("landolt-c")}
+                    className={`rounded px-2 py-0.5 ${
+                      optotypeKind === "landolt-c"
+                        ? "bg-white text-slate-900 shadow-2xs"
+                        : "text-slate-600"
+                    }`}
+                  >
+                    C
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 

@@ -1,7 +1,11 @@
+import type { AmslerResult } from "@/features/amsler/amslerTypes";
 import type { AstigmatismResult } from "@/features/astigmatism/astigmatismMath";
 import type { TelemetryMode } from "@/features/calibration/types";
+import type { ColorVisionResult } from "@/features/color-vision/plateGenerator";
 import type { ContrastResult } from "@/features/contrast/contrastEngine";
+import type { RedFlagSymptoms } from "@/features/safety/RedFlagTriage";
 import type { EyeTestResult } from "@/features/test-session/types";
+import type { PdMeasurementResult } from "@/lib/optics/pdMath";
 import type {
   AgeBracket,
   BlurSymptom,
@@ -58,6 +62,12 @@ export interface StoredSession {
   blurSymptom?: BlurSymptom | null;
   diopterLeft?: EyeDiopterEstimate | null;
   diopterRight?: EyeDiopterEstimate | null;
+  pdResult?: PdMeasurementResult | null;
+  amslerResult?: AmslerResult | null;
+  colorVisionResult?: ColorVisionResult | null;
+  redFlags?: RedFlagSymptoms | null;
+  clinicName?: string | null;
+  patientName?: string | null;
   reliability: ReliabilityBreakdown;
   assessment: ClinicalScreeningAssessment;
 }

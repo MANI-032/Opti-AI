@@ -1,0 +1,649 @@
+"use client";
+
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Building2,
+  CheckCircle2,
+  Download,
+  FileText,
+  Play,
+  Plus,
+  Trash2,
+  UserCheck,
+} from "lucide-react";
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { AmslerGridTest } from "@/features/amsler/AmslerGridTest";
+import type { AmslerResult } from "@/features/amsler/amslerTypes";
+import { ColorVisionTest } from "@/features/color-vision/ColorVisionTest";
+import type { ColorVisionResult } from "@/features/color-vision/plateGenerator";
+import { PdMeasurement } from "@/features/pd/PdMeasurement";
+import type { PdMeasurementResult } from "@/lib/optics/pdMath";
+import { downloadClinicalPdf } from "@/features/report/generateClinicalPdf";
+import type { StoredSession } from "@/features/report/types";
+import {
+  EMPTY_RED_FLAGS,
+  RedFlagTriage,
+  type RedFlagSymptoms,
+} from "@/features/safety/RedFlagTriage";
+import { TestSession } from "@/features/test-session/TestSession";
+import type { CompletedSessionData } from "@/features/test-session/types";
+import {
+  buildClinicalAssessment,
+  computeReliabilityBreakdown,
+} from "@/lib/clinical/assessment";
+import { estimateEyeDiopter } from "@/lib/clinical/diopterEstimator";
+import {
+  evaluateClinicalTriage,
+  exportClinicQueueCsv,
+  type ClinicQueueEntry,
+} from "@/lib/clinical/triage";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { computeCalibrationFromScreenDiagonal, logMarToSnellen } from "@/lib/optics";
+import { loadScreenCalibration } from "@/lib/storage/history";
+
+const QUEUE_KEY = "optiai_clinic_queue_v1";
+const BRAND_KEY = "optiai_clinic_brand_v1";
+
+interface KioskStoredRecord extends ClinicQueueEntry {
+  session: StoredSession;
+}
+
+const emptySubscribe = () => () => {};
+
+function readStoredQueue(): KioskStoredRecord[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(QUEUE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function readStoredBrand(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(BRAND_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+type KioskStep = "queue" | "acuity" | "pd" | "amsler" | "color";
+
+export default function ClinicKioskPage() {
+  const { lang } = useLanguage();
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  const [queueState, setQueueState] = useState<KioskStoredRecord[] | null>(null);
+  const [brandState, setBrandState] = useState<string | null>(null);
+  const [patientName, setPatientName] = useState("");
+  const [patientAge, setPatientAge] = useState("28");
+  const [patientPhone, setPatientPhone] = useState("");
+  const [includePd, setIncludePd] = useState(false);
+  const [includeAmsler, setIncludeAmsler] = useState(false);
+  const [includeColor, setIncludeColor] = useState(false);
+  const [redFlags, setRedFlags] = useState<RedFlagSymptoms>(EMPTY_RED_FLAGS);
+  const [step, setStep] = useState<KioskStep>("queue");
+  const [distanceCm, setDistanceCm] = useState(100);
+
+  const [pendingAcuity, setPendingAcuity] = useState<CompletedSessionData | null>(null);
+  const [pendingPd, setPendingPd] = useState<PdMeasurementResult | null>(null);
+  const [pendingAmsler, setPendingAmsler] = useState<AmslerResult | null>(null);
+
+  const queue = queueState ?? (isClient ? readStoredQueue() : []);
+  const clinicBrand = brandState ?? (isClient ? readStoredBrand() : "");
+
+  const saveBrand = (next: string) => {
+    setBrandState(next);
+    try {
+      window.localStorage.setItem(BRAND_KEY, next);
+    } catch {
+      // Ignore storage error
+    }
+  };
+
+  const persistQueue = useCallback((next: KioskStoredRecord[]) => {
+    setQueueState(next);
+    try {
+      window.localStorage.setItem(QUEUE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage error
+    }
+  }, []);
+
+  const getKioskCalibration = () => {
+    const existing = isClient ? loadScreenCalibration() : null;
+    const screen =
+      existing ??
+      (() => {
+        const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
+        const m = computeCalibrationFromScreenDiagonal(15.6, 1440, 900, dpr);
+        return {
+          boxWidthCssPx: m.equivalentCardWidthPx,
+          pixelsPerMm: m.pixelsPerMm,
+          physicalPixelsPerMm: m.physicalPixelsPerMm,
+          ppi: m.ppi,
+          calibratedDpr: m.calibratedDpr,
+          calibrationMethod: "screen-diagonal" as const,
+          diagonalInches: 15.6,
+          calibratedAt: new Date().toISOString(),
+        };
+      })();
+
+    return {
+      screen,
+      telemetryMode: "manual-fallback" as const,
+      targetDistanceCm: distanceCm,
+      manualDistanceCm: distanceCm,
+      focal: {
+        focalLengthPx: 538,
+        referenceVideoWidth: 640,
+        referenceLocked: false,
+        lockedAt: null,
+      },
+      ambientLightSnapshot: null,
+      includeContrastTest: false,
+      includeAstigmatismTest: false,
+      includeRefractionChecks: false,
+      ageBracket: Number(patientAge) >= 40 ? ("40-plus" as const) : ("under-40" as const),
+      blurSymptom: "far" as const,
+      remoteSessionId: null,
+      optotypeKind: "tumbling-e" as const,
+      crowdedMode: true, // ISO 8596 crowding ON by default in Clinic Kiosk
+      completedAt: new Date().toISOString(),
+    };
+  };
+
+  const finalizePatient = (
+    acuityData: CompletedSessionData,
+    pdRes: PdMeasurementResult | null,
+    amslerRes: AmslerResult | null,
+    colorRes: ColorVisionResult | null
+  ) => {
+    const cal = getKioskCalibration();
+    const reliability = computeReliabilityBreakdown(
+      acuityData.leftEye,
+      acuityData.rightEye,
+      "manual-fallback",
+      false
+    );
+    const assessment = buildClinicalAssessment(
+      acuityData.leftEye,
+      acuityData.rightEye
+    );
+    const ageNum = Math.max(4, Math.min(110, Number(patientAge) || 28));
+    const estLeft = estimateEyeDiopter({
+      distanceLogMar: acuityData.leftEye.estimate.mean,
+      posteriorSd: acuityData.leftEye.estimate.sd,
+      ageBracket: ageNum >= 40 ? "40-plus" : "under-40",
+      manualFallback: true,
+      hitResolutionCeiling: acuityData.leftEye.hitResolutionCeiling,
+    });
+    const estRight = estimateEyeDiopter({
+      distanceLogMar: acuityData.rightEye.estimate.mean,
+      posteriorSd: acuityData.rightEye.estimate.sd,
+      ageBracket: ageNum >= 40 ? "40-plus" : "under-40",
+      manualFallback: true,
+      hitResolutionCeiling: acuityData.rightEye.hitResolutionCeiling,
+    });
+
+    const session: StoredSession = {
+      id: `clinic-${Date.now()}`,
+      createdAt: acuityData.completedAt,
+      telemetryMode: "manual-fallback",
+      targetDistanceCm: distanceCm,
+      pixelsPerMm: cal.screen.pixelsPerMm,
+      calibratedDpr: cal.screen.calibratedDpr,
+      calibrationMethod: cal.screen.calibrationMethod,
+      diagonalInches: cal.screen.diagonalInches,
+      referenceFocalLocked: false,
+      leftEye: acuityData.leftEye,
+      rightEye: acuityData.rightEye,
+      diopterLeft: estLeft,
+      diopterRight: estRight,
+      pdResult: pdRes,
+      amslerResult: amslerRes,
+      colorVisionResult: colorRes,
+      redFlags,
+      clinicName: clinicBrand.trim() || null,
+      patientName: patientName.trim() || `Token-${queue.length + 1}`,
+      reliability,
+      assessment,
+    };
+
+    const triage = evaluateClinicalTriage({
+      leftLogMar: acuityData.leftEye.estimate.mean,
+      rightLogMar: acuityData.rightEye.estimate.mean,
+      asymmetryLogMar: assessment.asymmetryLogMar,
+      amslerResult: amslerRes,
+      redFlags,
+    });
+
+    const odS = logMarToSnellen(acuityData.rightEye.estimate.mean);
+    const osS = logMarToSnellen(acuityData.leftEye.estimate.mean);
+
+    const record: KioskStoredRecord = {
+      id: session.id,
+      tokenName: patientName.trim() || `Walk-In #${queue.length + 1}`,
+      age: ageNum,
+      phoneOrNotes: patientPhone.trim() || "—",
+      screenedAt: session.createdAt,
+      triage,
+      odSph: estRight.formattedSph,
+      osSph: estLeft.formattedSph,
+      odAcuity: `${odS.metric} (${odS.imperial})`,
+      osAcuity: `${osS.metric} (${osS.imperial})`,
+      pdMm: pdRes ? `${pdRes.binocularPdMm.toFixed(1)} mm` : "—",
+      amsler: amslerRes ? amslerRes.status : "—",
+      colorVision: colorRes ? `${colorRes.score}/${colorRes.totalPlates}` : "—",
+      session,
+    };
+
+    persistQueue([record, ...queue]);
+    setPatientName("");
+    setPatientPhone("");
+    setRedFlags(EMPTY_RED_FLAGS);
+    setPendingAcuity(null);
+    setPendingPd(null);
+    setPendingAmsler(null);
+    setStep("queue");
+  };
+
+  const advanceAfter = (
+    current: "acuity" | "pd" | "amsler" | "color",
+    overrides: {
+      acuity?: CompletedSessionData;
+      pd?: PdMeasurementResult | null;
+      amsler?: AmslerResult | null;
+      color?: ColorVisionResult | null;
+    }
+  ) => {
+    const acuity = overrides.acuity ?? pendingAcuity;
+    if (!acuity) return;
+    const pd = overrides.pd !== undefined ? overrides.pd : pendingPd;
+    const amsler = overrides.amsler !== undefined ? overrides.amsler : pendingAmsler;
+    const color = overrides.color !== undefined ? overrides.color : null;
+
+    if (current === "acuity") {
+      if (includePd) setStep("pd");
+      else if (includeAmsler) setStep("amsler");
+      else if (includeColor) setStep("color");
+      else finalizePatient(acuity, null, null, null);
+      return;
+    }
+    if (current === "pd") {
+      if (includeAmsler) setStep("amsler");
+      else if (includeColor) setStep("color");
+      else finalizePatient(acuity, pd, null, null);
+      return;
+    }
+    if (current === "amsler") {
+      if (includeColor) setStep("color");
+      else finalizePatient(acuity, pd, amsler, null);
+      return;
+    }
+    finalizePatient(acuity, pd, amsler, color);
+  };
+
+  const handleBatchCsv = () => {
+    const csv = exportClinicQueueCsv(queue, clinicBrand);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `optiai-clinic-queue-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.title = clinicBrand.trim()
+        ? `${clinicBrand.trim()} · OptiAI Clinic Kiosk`
+        : "OptiAI — Clinic & Optical Shop Kiosk";
+    }
+  }, [clinicBrand]);
+
+  if (step === "acuity") {
+    return (
+      <TestSession
+        calibration={getKioskCalibration()}
+        onComplete={(data) => {
+          setPendingAcuity(data);
+          advanceAfter("acuity", { acuity: data });
+        }}
+        onAbort={() => setStep("queue")}
+      />
+    );
+  }
+
+  if (step === "pd") {
+    return (
+      <PdMeasurement
+        onComplete={(res) => {
+          setPendingPd(res);
+          advanceAfter("pd", { pd: res });
+        }}
+        onSkipStage={() => {
+          setPendingPd(null);
+          advanceAfter("pd", { pd: null });
+        }}
+      />
+    );
+  }
+
+  if (step === "amsler") {
+    return (
+      <AmslerGridTest
+        onComplete={(res) => {
+          setPendingAmsler(res);
+          advanceAfter("amsler", { amsler: res });
+        }}
+        onSkipStage={() => {
+          setPendingAmsler(null);
+          advanceAfter("amsler", { amsler: null });
+        }}
+      />
+    );
+  }
+
+  if (step === "color") {
+    return (
+      <ColorVisionTest
+        onComplete={(res) => advanceAfter("color", { color: res })}
+        onSkipStage={() => advanceAfter("color", { color: null })}
+      />
+    );
+  }
+
+  const greenCount = queue.filter((q) => q.triage.level === "GREEN").length;
+  const amberCount = queue.filter((q) => q.triage.level === "AMBER").length;
+  const redCount = queue.filter((q) => q.triage.level === "RED").length;
+
+  return (
+    <div className="min-h-screen bg-slate-50 px-4 py-6 sm:px-6">
+      <div className="mx-auto max-w-6xl space-y-6">
+        {/* Branded Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <Link
+              href="/"
+              prefetch={false}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:underline"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              {lang === "te" ? "OptiAI కు తిరిగి వెళ్లండి" : "Back to OptiAI"}
+            </Link>
+            <div className="mt-2 flex flex-wrap items-center gap-2.5">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-700 text-white shadow-sm">
+                <Building2 className="h-5 w-5" />
+              </span>
+              <div>
+                <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                  {clinicBrand.trim()
+                    ? `${clinicBrand.trim()}`
+                    : lang === "te"
+                      ? "OptiAI క్లినిక్ & ఆప్టికల్ కియోస్క్"
+                      : "OptiAI Clinic & Optical Kiosk"}
+                </h1>
+                <p className="text-xs text-slate-500">
+                  {clinicBrand.trim()
+                    ? "Powered by OptiAI · Rapid ISO 8596 Crowded Screening & Triage"
+                    : "B2B Walk-In Queue · Traffic-Light Triage · 1-Click A4 PDF & Batch CSV"}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <LanguageToggle variant="light" />
+            <input
+              type="text"
+              placeholder="Partner Store / Clinic Name"
+              value={clinicBrand}
+              onChange={(e) => saveBrand(e.target.value)}
+              aria-label="Custom clinic or optical store branding name"
+              className="w-56 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 shadow-2xs focus:border-teal-600 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {/* Summary Triage Counts */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4">
+            <div className="text-[11px] font-medium text-slate-500">Screened Today</div>
+            <div className="mt-1 font-mono text-2xl font-bold text-slate-900">{queue.length}</div>
+          </div>
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+            <div className="text-[11px] font-semibold text-emerald-800">GREEN — Normal</div>
+            <div className="mt-1 font-mono text-2xl font-bold text-emerald-900">{greenCount}</div>
+          </div>
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+            <div className="text-[11px] font-semibold text-amber-800">AMBER — Optometrist</div>
+            <div className="mt-1 font-mono text-2xl font-bold text-amber-900">{amberCount}</div>
+          </div>
+          <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4">
+            <div className="text-[11px] font-semibold text-rose-800">RED — Urgent Refer</div>
+            <div className="mt-1 font-mono text-2xl font-bold text-rose-900">{redCount}</div>
+          </div>
+        </div>
+
+        {/* Fast Walk-In Intake Form */}
+        <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Plus className="h-4 w-4 text-teal-700" />
+              <h2 className="text-base font-semibold text-slate-900">
+                New Walk-In Patient Screening
+              </h2>
+            </div>
+            <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-[11px] font-semibold text-teal-800">
+              ISO 8596 Crowded Mode ON
+            </span>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-4">
+            <input
+              type="text"
+              placeholder="Patient Name / Token ID"
+              value={patientName}
+              onChange={(e) => setPatientName(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none sm:col-span-2"
+            />
+            <input
+              type="number"
+              min={4}
+              max={110}
+              placeholder="Age"
+              value={patientAge}
+              onChange={(e) => setPatientAge(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none"
+            />
+            <input
+              type="text"
+              placeholder="Phone / Notes (optional)"
+              value={patientPhone}
+              onChange={(e) => setPatientPhone(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-700">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
+              <span>Distance:</span>
+              <select
+                value={distanceCm}
+                onChange={(e) => setDistanceCm(Number(e.target.value))}
+                className="bg-transparent font-semibold text-slate-900 focus:outline-none"
+              >
+                {[80, 100, 150, 200, 300].map((cm) => (
+                  <option key={cm} value={cm}>
+                    {cm} cm
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
+              <input
+                type="checkbox"
+                checked={includePd}
+                onChange={(e) => setIncludePd(e.target.checked)}
+                className="accent-teal-700"
+              />
+              Include PD (Webcam)
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
+              <input
+                type="checkbox"
+                checked={includeAmsler}
+                onChange={(e) => setIncludeAmsler(e.target.checked)}
+                className="accent-teal-700"
+              />
+              Include Amsler Grid
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
+              <input
+                type="checkbox"
+                checked={includeColor}
+                onChange={(e) => setIncludeColor(e.target.checked)}
+                className="accent-teal-700"
+              />
+              Include Color Vision
+            </label>
+          </div>
+
+          <RedFlagTriage flags={redFlags} onChange={setRedFlags} />
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setStep("acuity")}
+              className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
+            >
+              <Play className="h-4 w-4" />
+              <span>Launch Rapid Screening (~90s)</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Queue Table */}
+        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <UserCheck className="h-4 w-4 text-teal-700" />
+              <h2 className="text-base font-semibold text-slate-900">
+                Patient Screening Queue
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={queue.length === 0}
+                onClick={handleBatchCsv}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-45"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Batch CSV Export
+              </button>
+              {queue.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => persistQueue([])}
+                  className="inline-flex items-center gap-1 rounded-xl border border-rose-200 px-3 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+
+          {queue.length === 0 ? (
+            <div className="mt-4 flex h-36 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50 text-xs text-slate-500">
+              <CheckCircle2 className="h-6 w-6 text-slate-300" />
+              <p className="mt-2">
+                No walk-in patients screened yet today. Enter a name/token above to begin.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full min-w-[720px] text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <th className="py-2.5 pr-3">Token / Patient</th>
+                    <th className="py-2.5 pr-3">Age</th>
+                    <th className="py-2.5 pr-3">OD (Right)</th>
+                    <th className="py-2.5 pr-3">OS (Left)</th>
+                    <th className="py-2.5 pr-3">PD / Amsler / Color</th>
+                    <th className="py-2.5 pr-3">Triage</th>
+                    <th className="py-2.5 text-right">PDF</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {queue.map((row) => (
+                    <tr key={row.id} className="hover:bg-slate-50/80">
+                      <td className="py-3 pr-3">
+                        <div className="font-semibold text-slate-900">{row.tokenName}</div>
+                        <div className="text-[11px] text-slate-400">{row.phoneOrNotes}</div>
+                      </td>
+                      <td className="py-3 pr-3 font-mono text-slate-700">{row.age}</td>
+                      <td className="py-3 pr-3">
+                        <div className="font-mono font-bold text-slate-900">{row.odSph}</div>
+                        <div className="text-[11px] text-slate-500">{row.odAcuity}</div>
+                      </td>
+                      <td className="py-3 pr-3">
+                        <div className="font-mono font-bold text-slate-900">{row.osSph}</div>
+                        <div className="text-[11px] text-slate-500">{row.osAcuity}</div>
+                      </td>
+                      <td className="py-3 pr-3 font-mono text-[11px] text-slate-600">
+                        PD: {row.pdMm} · Ams: {row.amsler} · Col: {row.colorVision}
+                      </td>
+                      <td className="py-3 pr-3">
+                        <span
+                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                            row.triage.level === "GREEN"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : row.triage.level === "AMBER"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-rose-100 text-rose-800"
+                          }`}
+                        >
+                          {row.triage.level}
+                        </span>
+                      </td>
+                      <td className="py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            downloadClinicalPdf(row.session, {
+                              patientName: row.tokenName,
+                              clinicName: clinicBrand.trim() || undefined,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-[11px] font-semibold text-teal-900 hover:bg-teal-100"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          A4 PDF
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

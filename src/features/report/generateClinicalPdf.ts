@@ -14,6 +14,7 @@ import type { StoredSession } from "./types";
 
 export interface ClinicalPdfOptions {
   patientName?: string;
+  clinicName?: string;
   modelVersion?: string;
   estLeft?: EyeDiopterEstimate;
   estRight?: EyeDiopterEstimate;
@@ -195,7 +196,11 @@ export function buildClinicalPdfDocument(
       ? `Screen Diagonal (${session.diagonalInches}" display)`
       : "ISO ID-1 Card Calibration";
   const modelVersion = options.modelVersion ?? "v1.0-baseline";
-  const patientName = options.patientName?.trim() || "____________________________";
+  const clinicTitle = options.clinicName?.trim() || session.clinicName?.trim() || null;
+  const patientName =
+    options.patientName?.trim() ||
+    session.patientName?.trim() ||
+    "____________________________";
   const testDateStr = new Date(session.createdAt).toLocaleString("en-US", {
     year: "numeric",
     month: "short",
@@ -212,14 +217,26 @@ export function buildClinicalPdfDocument(
 
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(16);
-  doc.text("OptiAI - Clinical Vision Screening Summary", margin, 13);
+  doc.setFontSize(clinicTitle ? 14 : 16);
+  doc.text(
+    asciiSafe(
+      clinicTitle
+        ? `${clinicTitle} - Clinical Vision Summary`
+        : "OptiAI - Clinical Vision Screening Summary"
+    ),
+    margin,
+    13
+  );
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(203, 213, 225);
   doc.text(
-    "Doctor-Ready AI Screening Report (Non-Diagnostic)  |  opti-ai-vision.netlify.app",
+    asciiSafe(
+      clinicTitle
+        ? "Powered by OptiAI  |  Non-Diagnostic Screening Report  |  opti-ai-vision.netlify.app"
+        : "Doctor-Ready AI Screening Report (Non-Diagnostic)  |  opti-ai-vision.netlify.app"
+    ),
     margin,
     20.5
   );
@@ -411,13 +428,28 @@ export function buildClinicalPdfDocument(
     ? `FLAGGED (${session.assessment.asymmetryLogMar.toFixed(2)} LogMAR diff)`
     : `Normal (${session.assessment.asymmetryLogMar.toFixed(2)} LogMAR diff)`;
 
+  const pdText = session.pdResult
+    ? `${session.pdResult.binocularPdMm.toFixed(1)} mm (OD ${session.pdResult.monocularOdMm.toFixed(1)} | OS ${session.pdResult.monocularOsMm.toFixed(1)})`
+    : "Not measured";
+  const amslerText = session.amslerResult
+    ? session.amslerResult.status === "distortion_flagged"
+      ? "DISTORTION FLAGGED"
+      : "Normal (straight)"
+    : "Not tested";
+  const colorText = session.colorVisionResult
+    ? `${session.colorVisionResult.score}/${session.colorVisionResult.totalPlates} (${session.colorVisionResult.category.replace("Possible ", "")})`
+    : "Not tested";
+
   const secRows: Array<[string, string]> = [
     ["Contrast Sensitivity", contrastText],
     ["Red-Green Duochrome", duoText],
     ["Near Vision (40 cm)", nearText],
     ["L-R Asymmetry", asymText],
-    ["Astigmatism Dial", astigLabel],
+    ["PD / Amsler / Color", `${session.pdResult ? `${session.pdResult.binocularPdMm.toFixed(1)}mm` : "-"} | ${session.amslerResult ? (session.amslerResult.status === "normal" ? "Clear" : "FLAG") : "-"} | ${session.colorVisionResult ? `${session.colorVisionResult.score}/6` : "-"}`],
   ];
+  void pdText;
+  void amslerText;
+  void colorText;
 
   secRows.forEach(([k, v], i) => {
     const ry = y + 7 + i * 7.8;

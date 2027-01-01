@@ -19,12 +19,18 @@ import { DisclaimerBanner } from "@/components/DisclaimerBanner";
 import { IosInstallBanner } from "@/components/InstallPwaButton";
 import { AuthModal } from "@/features/auth/AuthModal";
 import { useAuth } from "@/features/auth/useAuth";
+import { AmslerGridTest } from "@/features/amsler/AmslerGridTest";
+import type { AmslerResult } from "@/features/amsler/amslerTypes";
 import { AstigmatismDial } from "@/features/astigmatism/AstigmatismDial";
 import type { AstigmatismResult } from "@/features/astigmatism/astigmatismMath";
 import { CalibrationStudio } from "@/features/calibration/CalibrationStudio";
 import type { CalibrationData } from "@/features/calibration/types";
+import { ColorVisionTest } from "@/features/color-vision/ColorVisionTest";
+import type { ColorVisionResult } from "@/features/color-vision/plateGenerator";
 import { ContrastTest } from "@/features/contrast/ContrastTest";
 import type { ContrastResult } from "@/features/contrast/contrastEngine";
+import { PdMeasurement } from "@/features/pd/PdMeasurement";
+import type { PdMeasurementResult } from "@/lib/optics/pdMath";
 import { DuochromeTest } from "@/features/refraction/DuochromeTest";
 import { NearVisionTest } from "@/features/refraction/NearVisionTest";
 import { LongitudinalChart } from "@/features/report/LongitudinalChart";
@@ -67,6 +73,9 @@ type AppView =
   | "near"
   | "contrast"
   | "astigmatism"
+  | "pd"
+  | "amsler"
+  | "color"
   | "report"
   | "history";
 
@@ -102,6 +111,9 @@ export default function HomePage() {
   const [pendingDuochrome, setPendingDuochrome] = useState<DuochromeResult | null>(null);
   const [pendingNear, setPendingNear] = useState<NearVisionResult | null>(null);
   const [pendingContrast, setPendingContrast] = useState<ContrastResult | null>(null);
+  const [pendingAstigmatism, setPendingAstigmatism] = useState<AstigmatismResult | null>(null);
+  const [pendingPd, setPendingPd] = useState<PdMeasurementResult | null>(null);
+  const [pendingAmsler, setPendingAmsler] = useState<AmslerResult | null>(null);
   const [showHowItWorks, setShowHowItWorks] = useState(false);
 
   const history = sessionState ?? (isClient ? loadSessions() : []);
@@ -144,6 +156,9 @@ export default function HomePage() {
     nearVisionResult: NearVisionResult | null;
     contrastResult: ContrastResult | null;
     astigmatismResult: AstigmatismResult | null;
+    pdResult: PdMeasurementResult | null;
+    amslerResult: AmslerResult | null;
+    colorVisionResult: ColorVisionResult | null;
   }) => {
     if (!calibration) return;
     const {
@@ -152,6 +167,9 @@ export default function HomePage() {
       nearVisionResult,
       contrastResult,
       astigmatismResult,
+      pdResult,
+      amslerResult,
+      colorVisionResult,
     } = params;
 
     const reliability = computeReliabilityBreakdown(
@@ -231,6 +249,10 @@ export default function HomePage() {
       astigmatismResult,
       duochromeResult,
       nearVisionResult,
+      pdResult,
+      amslerResult,
+      colorVisionResult,
+      redFlags: calibration.redFlags ?? null,
       ageBracket: calibration.ageBracket,
       blurSymptom: calibration.blurSymptom,
       diopterLeft,
@@ -247,6 +269,9 @@ export default function HomePage() {
     setPendingDuochrome(null);
     setPendingNear(null);
     setPendingContrast(null);
+    setPendingAstigmatism(null);
+    setPendingPd(null);
+    setPendingAmsler(null);
     setView("report");
 
     void saveSessionSynced(newSession, auth.user?.id ?? null).then(({ sessions }) => {
@@ -255,13 +280,24 @@ export default function HomePage() {
   };
 
   const advanceAfter = (
-    current: "testing" | "duochrome" | "near" | "contrast" | "astigmatism",
+    current:
+      | "testing"
+      | "duochrome"
+      | "near"
+      | "contrast"
+      | "astigmatism"
+      | "pd"
+      | "amsler"
+      | "color",
     overrides: {
       acuity?: CompletedSessionData;
       duochrome?: DuochromeResult | null;
       near?: NearVisionResult | null;
       contrast?: ContrastResult | null;
       astigmatism?: AstigmatismResult | null;
+      pd?: PdMeasurementResult | null;
+      amsler?: AmslerResult | null;
+      color?: ColorVisionResult | null;
     }
   ) => {
     if (!calibration) return;
@@ -271,9 +307,14 @@ export default function HomePage() {
     const duo = overrides.duochrome !== undefined ? overrides.duochrome : pendingDuochrome;
     const near = overrides.near !== undefined ? overrides.near : pendingNear;
     const contrast = overrides.contrast !== undefined ? overrides.contrast : pendingContrast;
-    const astig = overrides.astigmatism ?? null;
+    const astig = overrides.astigmatism !== undefined ? overrides.astigmatism : pendingAstigmatism;
+    const pd = overrides.pd !== undefined ? overrides.pd : pendingPd;
+    const amsler = overrides.amsler !== undefined ? overrides.amsler : pendingAmsler;
+    const color = overrides.color !== undefined ? overrides.color : null;
 
-    const order: Array<"duochrome" | "near" | "contrast" | "astigmatism"> = [];
+    const order: Array<
+      "duochrome" | "near" | "contrast" | "astigmatism" | "pd" | "amsler" | "color"
+    > = [];
     if (calibration.includeRefractionChecks) {
       order.push("duochrome", "near");
     }
@@ -282,6 +323,15 @@ export default function HomePage() {
     }
     if (calibration.includeAstigmatismTest) {
       order.push("astigmatism");
+    }
+    if (calibration.includePdMeasurement) {
+      order.push("pd");
+    }
+    if (calibration.includeAmslerTest) {
+      order.push("amsler");
+    }
+    if (calibration.includeColorVisionTest) {
+      order.push("color");
     }
 
     const nextIdx =
@@ -297,6 +347,9 @@ export default function HomePage() {
         nearVisionResult: near,
         contrastResult: contrast,
         astigmatismResult: astig,
+        pdResult: pd,
+        amslerResult: amsler,
+        colorVisionResult: color,
       });
     }
   };
@@ -307,6 +360,9 @@ export default function HomePage() {
     setPendingDuochrome(null);
     setPendingNear(null);
     setPendingContrast(null);
+    setPendingAstigmatism(null);
+    setPendingPd(null);
+    setPendingAmsler(null);
     setView("testing");
   };
 
@@ -347,7 +403,10 @@ export default function HomePage() {
     view === "duochrome" ||
     view === "near" ||
     view === "contrast" ||
-    view === "astigmatism";
+    view === "astigmatism" ||
+    view === "pd" ||
+    view === "amsler" ||
+    view === "color";
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -572,8 +631,47 @@ export default function HomePage() {
       {view === "astigmatism" && pendingAcuity && (
         <AstigmatismDial
           remoteSessionId={calibration?.remoteSessionId ?? null}
-          onComplete={(res) => advanceAfter("astigmatism", { astigmatism: res })}
-          onSkipStage={() => advanceAfter("astigmatism", { astigmatism: null })}
+          onComplete={(res) => {
+            setPendingAstigmatism(res);
+            advanceAfter("astigmatism", { astigmatism: res });
+          }}
+          onSkipStage={() => {
+            setPendingAstigmatism(null);
+            advanceAfter("astigmatism", { astigmatism: null });
+          }}
+        />
+      )}
+
+      {view === "pd" && pendingAcuity && (
+        <PdMeasurement
+          onComplete={(res) => {
+            setPendingPd(res);
+            advanceAfter("pd", { pd: res });
+          }}
+          onSkipStage={() => {
+            setPendingPd(null);
+            advanceAfter("pd", { pd: null });
+          }}
+        />
+      )}
+
+      {view === "amsler" && pendingAcuity && (
+        <AmslerGridTest
+          onComplete={(res) => {
+            setPendingAmsler(res);
+            advanceAfter("amsler", { amsler: res });
+          }}
+          onSkipStage={() => {
+            setPendingAmsler(null);
+            advanceAfter("amsler", { amsler: null });
+          }}
+        />
+      )}
+
+      {view === "color" && pendingAcuity && (
+        <ColorVisionTest
+          onComplete={(res) => advanceAfter("color", { color: res })}
+          onSkipStage={() => advanceAfter("color", { color: null })}
         />
       )}
 

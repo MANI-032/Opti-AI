@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Cloud, Eye, History, Lock, Sparkles } from "lucide-react";
+import { Building2, Cloud, Eye, History, Lock, Sparkles } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { InstallPwaButton } from "./InstallPwaButton";
 import { LanguageToggle } from "./LanguageToggle";
@@ -64,6 +64,15 @@ export function AppHeader({
           >
             <Sparkles className="h-3.5 w-3.5 text-teal-700" />
             <span>{t.header.aiCalibration}</span>
+          </Link>
+
+          <Link
+            href="/clinic"
+            prefetch={false}
+            className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-xs transition hover:border-teal-300 hover:bg-teal-50/50 hover:text-teal-900 lg:inline-flex"
+          >
+            <Building2 className="h-3.5 w-3.5 text-teal-700" />
+            <span>Clinic Kiosk</span>
           </Link>
 
           <InstallPwaButton />

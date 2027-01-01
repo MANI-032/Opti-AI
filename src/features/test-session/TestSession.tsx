@@ -15,7 +15,8 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import { TumblingE } from "@/components/TumblingE";
+import { CrowdedOptotype } from "@/components/CrowdedOptotype";
+import type { OptotypeKind } from "@/lib/optics/crowding";
 import {
   effectiveCssPixelsPerMm,
   getMinRenderableLogMar,
@@ -128,6 +129,12 @@ export function TestSession({
   const [blankMask, setBlankMask] = useState(false);
   const [pauseReason, setPauseReason] = useState<PauseReason>(null);
   const [leftResult, setLeftResult] = useState<EyeTestResult | null>(null);
+  const [optotypeKind, setOptotypeKind] = useState<OptotypeKind>(
+    calibration.optotypeKind ?? "tumbling-e"
+  );
+  const [crowdedMode, setCrowdedMode] = useState<boolean>(
+    Boolean(calibration.crowdedMode)
+  );
   const [voiceMuted, setVoiceMuted] = useState(false);
   const [highlightedAction, setHighlightedAction] = useState<
     Orientation | "skip" | null
@@ -727,6 +734,46 @@ export function TestSession({
               <span>{t.test.glassesHint}</span>
             </div>
 
+            {/* Clinical Optotype & ISO 8596 Crowding toggles */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px]">
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setOptotypeKind("tumbling-e")}
+                  className={`rounded-md px-2.5 py-1 ${
+                    optotypeKind === "tumbling-e"
+                      ? "bg-white text-slate-900 shadow-2xs"
+                      : "text-slate-500"
+                  }`}
+                >
+                  Tumbling E
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOptotypeKind("landolt-c")}
+                  className={`rounded-md px-2.5 py-1 ${
+                    optotypeKind === "landolt-c"
+                      ? "bg-white text-slate-900 shadow-2xs"
+                      : "text-slate-500"
+                  }`}
+                >
+                  Landolt C
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCrowdedMode((v) => !v)}
+                aria-pressed={crowdedMode}
+                className={`rounded-lg border px-2.5 py-1 font-semibold transition ${
+                  crowdedMode
+                    ? "border-teal-300 bg-teal-50 text-teal-900"
+                    : "border-slate-200 bg-white text-slate-600"
+                }`}
+              >
+                ISO 8596 Crowded {crowdedMode ? "ON" : "OFF"}
+              </button>
+            </div>
+
             {isWebcamMode && telemetry.status === "ready" && (
               <div
                 className={`mt-4 block text-xs font-medium ${
@@ -806,10 +853,12 @@ export function TestSession({
               )}
             </div>
 
-            {/* Pure white optotype stage — always mounted with strict >= 6 px floor */}
+            {/* Pure white optotype stage — ISO 8596 Crowded Mode & Tumbling E / Landolt C */}
             <div className="flex min-h-[260px] flex-1 items-center justify-center bg-white">
               <div className="flex items-center justify-center bg-white p-6">
-                <TumblingE
+                <CrowdedOptotype
+                  kind={optotypeKind}
+                  crowded={crowdedMode}
                   sizeCssPx={optotypeCssPx}
                   orientation={currentOrientation}
                   dimmed={blankMask}

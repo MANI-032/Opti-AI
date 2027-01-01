@@ -1,4 +1,6 @@
 import type { AgeBracket, BlurSymptom } from "@/lib/clinical/diopterEstimator";
+import type { OptotypeKind } from "@/lib/optics/crowding";
+import type { RedFlagSymptoms } from "@/features/safety/RedFlagTriage";
 
 export type TelemetryMode = "webcam" | "manual-fallback";
 
@@ -55,6 +57,12 @@ export interface CalibrationData {
   includeContrastTest: boolean;
   includeAstigmatismTest: boolean;
   includeRefractionChecks: boolean;
+  includePdMeasurement?: boolean;
+  includeAmslerTest?: boolean;
+  includeColorVisionTest?: boolean;
+  optotypeKind?: OptotypeKind;
+  crowdedMode?: boolean;
+  redFlags?: RedFlagSymptoms;
   ageBracket: AgeBracket;
   blurSymptom: BlurSymptom;
   remoteSessionId: string | null;

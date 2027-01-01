@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Database,
+  Download,
   Play,
   Sparkles,
 } from "lucide-react";
@@ -28,6 +29,10 @@ import {
   type TrainingPair,
 } from "@/lib/clinical/calibrationModel";
 import { formatDiopter } from "@/lib/clinical/diopterEstimator";
+import {
+  computeValidationStats,
+  exportValidationCsv,
+} from "@/lib/clinical/validationStats";
 import {
   fetchActiveCalibrationWeights,
   loadGroundTruthMerged,
@@ -97,6 +102,30 @@ export default function CalibrationFlywheelPage() {
       logMar: p.distanceLogMar,
     }));
   }, [refitPreview, baselineEval]);
+
+  const validationStats = useMemo(
+    () =>
+      computeValidationStats(
+        chartPoints.map((pt) => ({
+          actual: pt.actual,
+          predicted: pt.predicted,
+        }))
+      ),
+    [chartPoints]
+  );
+
+  const handleExportCsv = () => {
+    const csv = exportValidationCsv(
+      chartPoints.map((pt) => ({ actual: pt.actual, predicted: pt.predicted }))
+    );
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `optiai-clinical-validation-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const handleRunPreview = () => {
     const pairs = displayedPairs.length >= 2 ? displayedPairs : SYNTHETIC_DEMO_PAIRS;
@@ -186,6 +215,16 @@ export default function CalibrationFlywheelPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {chartPoints.length > 0 && (
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export Research CSV
+              </button>
+            )}
             {useSyntheticPreview && (
               <button
                 type="button"
@@ -336,6 +375,150 @@ export default function CalibrationFlywheelPage() {
             </div>
           )}
         </div>
+
+        {/* Hospital-Grade Bland-Altman Agreement & Biostatistics */}
+        {validationStats.n >= 2 && (
+          <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Bland-Altman Agreement &amp; Clinical Biostatistics
+              </h2>
+              <p className="text-xs text-slate-500">
+                Mean Bias and 95% Limits of Agreement (LoA = Mean ± 1.96 SD) for
+                peer-reviewed validation reporting.
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-5">
+              <MetricCard
+                label="ICC (Agreement)"
+                value={
+                  validationStats.icc !== null
+                    ? validationStats.icc.toFixed(3)
+                    : "—"
+                }
+                sub="Two-way mixed"
+              />
+              <MetricCard
+                label="Pearson r"
+                value={
+                  validationStats.pearsonR !== null
+                    ? validationStats.pearsonR.toFixed(3)
+                    : "—"
+                }
+                sub="Linear correlation"
+              />
+              <MetricCard
+                label="Mean Bias"
+                value={`${validationStats.meanBias >= 0 ? "+" : ""}${validationStats.meanBias.toFixed(2)} D`}
+                sub={`95% LoA [${validationStats.loaLower.toFixed(2)}, ${validationStats.loaUpper.toFixed(2)}]`}
+              />
+              <MetricCard
+                label="Within ±0.25 D"
+                value={`${validationStats.within025Pct.toFixed(0)}%`}
+                sub="Exact quarter-diopter"
+              />
+              <MetricCard
+                label="Within ±0.50 D"
+                value={`${validationStats.within050Pct.toFixed(0)}%`}
+                sub={`RMSE ${validationStats.rmse.toFixed(2)} D`}
+                tone={validationStats.within050Pct >= 75 ? "good" : "neutral"}
+              />
+            </div>
+
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <ScatterChart margin={{ top: 16, right: 32, left: 4, bottom: 16 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis
+                    type="number"
+                    dataKey="mean"
+                    name="Mean SPH"
+                    tickFormatter={(v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}`}
+                    tick={{ fontSize: 11, fill: "#64748b" }}
+                    label={{
+                      value: "Mean of Predicted & Actual SPH (D)",
+                      position: "insideBottom",
+                      offset: -10,
+                      fontSize: 11,
+                      fill: "#64748b",
+                    }}
+                  />
+                  <YAxis
+                    type="number"
+                    dataKey="diff"
+                    name="Difference"
+                    tickFormatter={(v: number) => `${v > 0 ? "+" : ""}${v.toFixed(2)}`}
+                    tick={{ fontSize: 11, fill: "#64748b" }}
+                    label={{
+                      value: "Predicted − Actual (D)",
+                      angle: -90,
+                      position: "insideLeft",
+                      fontSize: 11,
+                      fill: "#64748b",
+                    }}
+                  />
+                  <ReferenceLine
+                    y={validationStats.meanBias}
+                    stroke="#0f766e"
+                    strokeWidth={1.8}
+                    label={{
+                      value: `Bias ${validationStats.meanBias.toFixed(2)}`,
+                      position: "right",
+                      fontSize: 10,
+                      fill: "#0f766e",
+                    }}
+                  />
+                  <ReferenceLine
+                    y={validationStats.loaUpper}
+                    stroke="#d97706"
+                    strokeDasharray="4 4"
+                    label={{
+                      value: `+1.96SD`,
+                      position: "right",
+                      fontSize: 10,
+                      fill: "#b45309",
+                    }}
+                  />
+                  <ReferenceLine
+                    y={validationStats.loaLower}
+                    stroke="#d97706"
+                    strokeDasharray="4 4"
+                    label={{
+                      value: `-1.96SD`,
+                      position: "right",
+                      fontSize: 10,
+                      fill: "#b45309",
+                    }}
+                  />
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      if (!active || !payload || payload.length === 0) return null;
+                      const pt = payload[0]?.payload as
+                        | (typeof validationStats.blandAltmanPoints)[number]
+                        | undefined;
+                      if (!pt) return null;
+                      return (
+                        <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
+                          <div className="font-mono">Mean: {formatDiopter(pt.mean)}</div>
+                          <div className="font-mono text-teal-700">
+                            Diff: {pt.diff >= 0 ? "+" : ""}
+                            {pt.diff.toFixed(2)} D
+                          </div>
+                        </div>
+                      );
+                    }}
+                  />
+                  <Scatter
+                    name="Bland-Altman"
+                    data={validationStats.blandAltmanPoints}
+                    fill="#4338ca"
+                  />
+                </ScatterChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
