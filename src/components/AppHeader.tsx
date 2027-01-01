@@ -146,7 +146,7 @@ export function AppHeader({
             {menuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 top-[calc(100%+10px)] z-50 grid w-[620px] grid-cols-3 gap-4 rounded-2xl border border-white/[0.14] bg-[#060A18]/95 p-5 text-[#F8FAFC] shadow-[0_28px_70px_-18px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl"
+                className="absolute right-0 top-[calc(100%+10px)] z-50 grid w-[620px] grid-cols-3 gap-4 rounded-2xl border border-white/[0.14] bg-[#060A18]/[0.985] p-5 text-[#F8FAFC] shadow-[0_28px_70px_-18px_rgba(0,0,0,0.92),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl"
               >
                 {STUDIO_GROUPS.map((group) => (
                   <div key={group.heading} className="space-y-1.5">

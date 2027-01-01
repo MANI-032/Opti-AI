@@ -452,7 +452,7 @@ export default function CalibrationFlywheelPage() {
 
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <ScatterChart margin={{ top: 18, right: 80, left: 8, bottom: 18 }}>
+                <ScatterChart margin={{ top: 18, right: 112, left: 8, bottom: 18 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
                   <XAxis
                     type="number"
@@ -491,34 +491,41 @@ export default function CalibrationFlywheelPage() {
                     stroke="#38bdf8"
                     strokeWidth={1.8}
                     label={{
-                      value: `Bias ${validationStats.meanBias.toFixed(2)}`,
+                      value:
+                        Math.abs(validationStats.loaUpper - validationStats.loaLower) < 0.02
+                          ? `Bias ${validationStats.meanBias.toFixed(2)} (±0 SD)`
+                          : `Bias ${validationStats.meanBias.toFixed(2)}`,
                       position: "right",
                       fontSize: 10,
                       fill: "#7dd3fc",
                     }}
                   />
-                  <ReferenceLine
-                    y={validationStats.loaUpper}
-                    stroke="#e2c275"
-                    strokeDasharray="4 4"
-                    label={{
-                      value: `+1.96SD`,
-                      position: "right",
-                      fontSize: 10,
-                      fill: "#f3d796",
-                    }}
-                  />
-                  <ReferenceLine
-                    y={validationStats.loaLower}
-                    stroke="#e2c275"
-                    strokeDasharray="4 4"
-                    label={{
-                      value: `-1.96SD`,
-                      position: "right",
-                      fontSize: 10,
-                      fill: "#f3d796",
-                    }}
-                  />
+                  {Math.abs(validationStats.loaUpper - validationStats.loaLower) >= 0.02 && (
+                    <>
+                      <ReferenceLine
+                        y={validationStats.loaUpper}
+                        stroke="#e2c275"
+                        strokeDasharray="4 4"
+                        label={{
+                          value: `+1.96SD`,
+                          position: "right",
+                          fontSize: 10,
+                          fill: "#f3d796",
+                        }}
+                      />
+                      <ReferenceLine
+                        y={validationStats.loaLower}
+                        stroke="#e2c275"
+                        strokeDasharray="4 4"
+                        label={{
+                          value: `-1.96SD`,
+                          position: "right",
+                          fontSize: 10,
+                          fill: "#f3d796",
+                        }}
+                      />
+                    </>
+                  )}
                   <Tooltip
                     content={({ active, payload }) => {
                       if (!active || !payload || payload.length === 0) return null;

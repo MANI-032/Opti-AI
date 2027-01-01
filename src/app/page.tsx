@@ -718,7 +718,7 @@ export default function HomePage() {
 
                   {/* Refined Monospace Clinical Trust Strip */}
                   <div className="mt-6 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-mono text-[11px] font-medium text-[#CBD5E1]">
-                    <span>113+ Optical Tests</span>
+                    <span>115+ Optical Tests</span>
                     <span className="text-white/25">·</span>
                     <span>Bayesian QUEST</span>
                     <span className="text-white/25">·</span>

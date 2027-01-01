@@ -75,36 +75,52 @@ h2,
     background-color: rgba(30, 41, 59, 0.72);
   }
 
-  /* Tinted soft clinical badges -> translucent luxury glows */
-  .astra-shell .bg-teal-50:not(.clinical-light-room):not(.clinical-light-room *),
-  .astra-shell .bg-teal-50\/60:not(.clinical-light-room):not(.clinical-light-room *),
-  .astra-shell .bg-teal-50\/70:not(.clinical-light-room):not(.clinical-light-room *),
-  .astra-shell .bg-cyan-50:not(.clinical-light-room):not(.clinical-light-room *) {
-    background-color: rgba(56, 189, 248, 0.11);
+  /* Tinted soft clinical badges & cards -> translucent luxury glows (matches -50, -50/*, and -100, NEVER -500!) */
+  .astra-shell [class~="bg-teal-50"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class*="bg-teal-50/"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class~="bg-cyan-50"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class*="bg-cyan-50/"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class~="bg-teal-100"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class*="bg-teal-100/"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class~="bg-cyan-100"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class*="bg-cyan-100/"]:not(.clinical-light-room):not(.clinical-light-room *) {
+    background-color: rgba(56, 189, 248, 0.12) !important;
   }
 
-  .astra-shell .bg-emerald-50:not(.clinical-light-room):not(.clinical-light-room *),
-  .astra-shell .bg-emerald-50\/60:not(.clinical-light-room):not(.clinical-light-room *),
-  .astra-shell .bg-emerald-50\/80:not(.clinical-light-room):not(.clinical-light-room *) {
-    background-color: rgba(16, 185, 129, 0.12);
+  .astra-shell [class~="bg-emerald-50"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class*="bg-emerald-50/"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class~="bg-emerald-100"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class*="bg-emerald-100/"]:not(.clinical-light-room):not(.clinical-light-room *) {
+    background-color: rgba(16, 185, 129, 0.12) !important;
   }
 
-  .astra-shell .bg-amber-50:not(.clinical-light-room):not(.clinical-light-room *),
-  .astra-shell .bg-amber-50\/70:not(.clinical-light-room):not(.clinical-light-room *),
-  .astra-shell .bg-amber-50\/80:not(.clinical-light-room):not(.clinical-light-room *) {
-    background-color: rgba(226, 194, 117, 0.11);
+  .astra-shell [class~="bg-amber-50"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class*="bg-amber-50/"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class~="bg-amber-100"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class*="bg-amber-100/"]:not(.clinical-light-room):not(.clinical-light-room *) {
+    background-color: rgba(226, 194, 117, 0.11) !important;
   }
 
-  .astra-shell .bg-rose-50:not(.clinical-light-room):not(.clinical-light-room *),
-  .astra-shell .bg-rose-50\/80:not(.clinical-light-room):not(.clinical-light-room *),
-  .astra-shell .bg-red-50:not(.clinical-light-room):not(.clinical-light-room *) {
-    background-color: rgba(244, 63, 94, 0.12);
+  .astra-shell [class~="bg-rose-50"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class*="bg-rose-50/"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class~="bg-rose-100"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class*="bg-rose-100/"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class~="bg-red-50"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class*="bg-red-50/"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class~="bg-red-100"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class*="bg-red-100/"]:not(.clinical-light-room):not(.clinical-light-room *) {
+    background-color: rgba(244, 63, 94, 0.13) !important;
   }
 
-  .astra-shell .bg-indigo-50:not(.clinical-light-room):not(.clinical-light-room *),
-  .astra-shell .bg-violet-50:not(.clinical-light-room):not(.clinical-light-room *),
-  .astra-shell .bg-sky-50:not(.clinical-light-room):not(.clinical-light-room *) {
-    background-color: rgba(129, 140, 248, 0.12);
+  .astra-shell [class~="bg-indigo-50"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class*="bg-indigo-50/"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class~="bg-indigo-100"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class*="bg-indigo-100/"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class~="bg-violet-50"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class*="bg-violet-50/"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class~="bg-sky-50"]:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell [class*="bg-sky-50/"]:not(.clinical-light-room):not(.clinical-light-room *) {
+    background-color: rgba(129, 140, 248, 0.13) !important;
   }
 
   /* High-contrast pearl & silver typography inside obsidian shell */
@@ -125,37 +141,44 @@ h2,
     color: #94a3b8;
   }
 
-  /* Boost dark clinical accent inks to luminous legible shades on obsidian */
-  .astra-shell .text-teal-900:not(.clinical-light-room):not(.clinical-light-room *),
+  /* Boost dark clinical accent inks (including -950!) to luminous legible shades on obsidian */
   .astra-shell .text-teal-950:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell .text-teal-900:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-teal-800:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-teal-700:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell .text-cyan-950:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-cyan-900:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-cyan-800:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-cyan-700:not(.clinical-light-room):not(.clinical-light-room *) {
     color: #7dd3fc;
   }
 
+  .astra-shell .text-emerald-950:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-emerald-900:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-emerald-800:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-emerald-700:not(.clinical-light-room):not(.clinical-light-room *) {
     color: #6ee7b7;
   }
 
+  .astra-shell .text-amber-950:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-amber-900:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-amber-800:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-amber-700:not(.clinical-light-room):not(.clinical-light-room *) {
     color: #f3d796;
   }
 
+  .astra-shell .text-rose-950:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-rose-900:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-rose-800:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-rose-700:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell .text-red-950:not(.clinical-light-room):not(.clinical-light-room *),
+  .astra-shell .text-red-900:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-red-800:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-red-700:not(.clinical-light-room):not(.clinical-light-room *) {
     color: #fda4af;
   }
 
+  .astra-shell .text-indigo-950:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-indigo-900:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-indigo-800:not(.clinical-light-room):not(.clinical-light-room *),
   .astra-shell .text-indigo-700:not(.clinical-light-room):not(.clinical-light-room *),

@@ -184,7 +184,7 @@ export default function LensLabPage() {
                       key={mat.index}
                       className={
                         recommendation.recommended.includes(mat.index)
-                          ? "bg-emerald-50/70"
+                          ? "bg-emerald-500/[0.11]"
                           : ""
                       }
                     >
@@ -312,20 +312,20 @@ export default function LensLabPage() {
             <SpatialCard
               className={`p-4 ${
                 recommendation.tier === "standard"
-                  ? "border-emerald-200 bg-emerald-50/80"
+                  ? "border-emerald-400/35 bg-emerald-500/[0.10]"
                   : recommendation.tier === "mid-high"
-                    ? "border-cyan-200 bg-cyan-50/80"
-                    : "border-indigo-200 bg-indigo-50/80"
+                    ? "border-[#38BDF8]/35 bg-[#38BDF8]/[0.10]"
+                    : "border-[#818CF8]/35 bg-[#818CF8]/[0.10]"
               }`}
               disableTilt
             >
-              <div className="text-[10px] font-bold uppercase tracking-wider text-teal-900">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#7DD3FC]">
                 Smart Anti-Upsell Verdict
               </div>
-              <div className="mt-1 text-sm font-bold text-slate-900">
+              <div className="mt-1 text-sm font-bold text-[#F8FAFC]">
                 {recommendation.headline}
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-700">
+              <p className="mt-1 text-xs leading-relaxed text-[#CBD5E1]">
                 {recommendation.detail}
               </p>
             </SpatialCard>

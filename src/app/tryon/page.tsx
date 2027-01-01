@@ -145,8 +145,8 @@ export default function TryOnStudioPage() {
                     onClick={() => setStyleId(id)}
                     className={`rounded-2xl border p-3 text-left transition ${
                       active
-                        ? "border-teal-600 bg-teal-50/90 text-teal-950 shadow-xs ring-1 ring-teal-500/40"
-                        : "border-slate-200 bg-white text-slate-700 hover:border-teal-300"
+                        ? "border-[#E2C275]/60 bg-[#E2C275]/14 text-[#F8FAFC] shadow-xs ring-1 ring-[#E2C275]/35"
+                        : "border-white/[0.11] bg-white/[0.04] text-[#CBD5E1] hover:border-[#38BDF8]/40"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
