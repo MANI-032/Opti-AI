@@ -66,7 +66,7 @@ export function DataVaultModal({ onClose, onDataChanged }: DataVaultModalProps) 
       role="dialog"
       aria-modal="true"
       aria-label="Privacy and Data Control Vault"
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-md"
+      className="astra-shell fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md"
     >
       <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-3">

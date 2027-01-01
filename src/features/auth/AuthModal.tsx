@@ -99,7 +99,7 @@ export function AuthModal({
       role="dialog"
       aria-modal="true"
       aria-label="Sign in and cloud sync"
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs"
+      className="astra-shell fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-md"
     >
       <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-3">

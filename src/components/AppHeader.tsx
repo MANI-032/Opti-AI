@@ -67,7 +67,6 @@ const STUDIO_GROUPS = [
 export function AppHeader({
   historyCount,
   userEmail = null,
-  variant = "light",
   onGoHome,
   onOpenHistory,
   onOpenAuth,
@@ -76,7 +75,6 @@ export function AppHeader({
   const { is3DEnabled, ecoMode, toggleEcoMode } = useSpatialMode();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const isDark = variant === "dark";
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -98,75 +96,45 @@ export function AppHeader({
 
   return (
     <header className="no-print sticky top-0 z-40 px-2 pt-2 sm:px-6 sm:pt-3">
-      <div
-        className={`mx-auto flex max-w-6xl items-center justify-between gap-1.5 rounded-2xl border px-2.5 py-2 backdrop-blur-xl transition-colors sm:gap-2 sm:px-4 sm:py-2.5 ${
-          isDark
-            ? "border-white/15 bg-[#060b1e]/80 text-white shadow-[0_14px_40px_-16px_rgba(6,182,212,0.35)]"
-            : "border-slate-200/85 bg-white/88 text-slate-900 shadow-[0_10px_30px_-16px_rgba(15,23,42,0.16)]"
-        }`}
-      >
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-1.5 rounded-2xl border border-white/[0.11] bg-[#070C1B]/78 px-2.5 py-2 text-[#F8FAFC] shadow-[0_20px_50px_-24px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl sm:gap-2 sm:px-4 sm:py-2.5">
         <button
           type="button"
           onClick={onGoHome}
-          className="group flex shrink-0 items-center gap-1.5 rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:gap-2.5"
+          className="group flex shrink-0 items-center gap-1.5 rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E2C275] sm:gap-2.5"
         >
-          <span
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-sm transition sm:h-9 sm:w-9 ${
-              isDark
-                ? "bg-gradient-to-br from-cyan-500 to-indigo-600 shadow-cyan-500/30 group-hover:brightness-110"
-                : "bg-gradient-to-br from-teal-600 to-teal-800 group-hover:brightness-110"
-            }`}
-          >
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E2C275]/45 bg-gradient-to-br from-[#0F172A] via-[#172554] to-[#0B1124] text-[#E2C275] shadow-[0_0_20px_-6px_rgba(226,194,117,0.5)] transition group-hover:border-[#E2C275]/80 sm:h-9 sm:w-9">
             <Eye className="h-4 w-4 sm:h-5 sm:w-5" />
           </span>
           <div>
             <div className="flex items-center gap-2">
-              <span
-                className={`text-sm font-semibold tracking-tight sm:text-base ${
-                  isDark ? "text-white" : "text-slate-900"
-                }`}
-              >
+              <span className="font-display text-sm font-semibold tracking-tight text-[#F8FAFC] sm:text-base">
                 OptiAI
               </span>
-              <span
-                className={`hidden rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider sm:inline-flex ${
-                  isDark
-                    ? "border border-cyan-400/30 bg-cyan-500/15 text-cyan-200"
-                    : "bg-teal-50 text-teal-800"
-                }`}
-              >
+              <span className="hidden rounded-full border border-[#E2C275]/35 bg-[#E2C275]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#F3D796] sm:inline-flex">
                 {t.header.liveBadge}
               </span>
             </div>
-            <p
-              className={`hidden text-[11px] sm:block ${
-                isDark ? "text-slate-400" : "text-slate-500"
-              }`}
-            >
+            <p className="hidden text-[11px] text-[#94A3B8] sm:block">
               {t.header.brandSubtitle}
             </p>
           </div>
         </button>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          {/* Desktop Glassmorphic "Studios ▾" Mega-Menu */}
+          {/* Desktop Smoked-Obsidian "Studios ▾" Mega-Menu */}
           <div ref={menuRef} className="relative hidden md:block">
             <button
               type="button"
               aria-expanded={menuOpen}
               aria-haspopup="menu"
               onClick={() => setMenuOpen((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
-                isDark
-                  ? menuOpen
-                    ? "border-cyan-400/50 bg-cyan-500/20 text-white"
-                    : "border-white/15 bg-white/8 text-slate-100 hover:border-cyan-300/40 hover:bg-white/14"
-                  : menuOpen
-                    ? "border-teal-500 bg-teal-50 text-teal-950"
-                    : "border-slate-200 bg-white text-slate-800 hover:border-teal-300 hover:bg-teal-50/50"
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E2C275] ${
+                menuOpen
+                  ? "border-[#E2C275]/55 bg-[#E2C275]/14 text-[#F8FAFC]"
+                  : "border-white/[0.12] bg-white/[0.04] text-[#E2E8F0] hover:border-[#E2C275]/40 hover:bg-white/[0.08]"
               }`}
             >
-              <LayoutGrid className="h-3.5 w-3.5" />
+              <LayoutGrid className="h-3.5 w-3.5 text-[#E2C275]" />
               <span>Studios</span>
               <ChevronDown
                 className={`h-3.5 w-3.5 transition-transform ${
@@ -178,19 +146,11 @@ export function AppHeader({
             {menuOpen && (
               <div
                 role="menu"
-                className={`absolute right-0 top-[calc(100%+10px)] z-50 grid w-[620px] grid-cols-3 gap-4 rounded-2xl border p-5 shadow-2xl backdrop-blur-2xl ${
-                  isDark
-                    ? "border-cyan-400/25 bg-[#060d24]/95 text-white shadow-cyan-950/60"
-                    : "border-slate-200 bg-white/96 text-slate-900 shadow-slate-900/15"
-                }`}
+                className="absolute right-0 top-[calc(100%+10px)] z-50 grid w-[620px] grid-cols-3 gap-4 rounded-2xl border border-white/[0.14] bg-[#060A18]/95 p-5 text-[#F8FAFC] shadow-[0_28px_70px_-18px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl"
               >
                 {STUDIO_GROUPS.map((group) => (
                   <div key={group.heading} className="space-y-1.5">
-                    <div
-                      className={`px-2 text-[10px] font-bold uppercase tracking-widest ${
-                        isDark ? "text-cyan-300/80" : "text-teal-700"
-                      }`}
-                    >
+                    <div className="px-2 text-[10px] font-bold uppercase tracking-widest text-[#E2C275]/90">
                       {group.heading}
                     </div>
                     {group.items.map((item) => {
@@ -202,28 +162,16 @@ export function AppHeader({
                           prefetch={false}
                           role="menuitem"
                           onClick={() => setMenuOpen(false)}
-                          className={`flex items-start gap-2.5 rounded-xl px-2 py-2 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
-                            isDark
-                              ? "hover:bg-white/10"
-                              : "hover:bg-teal-50/70"
-                          }`}
+                          className="flex items-start gap-2.5 rounded-xl px-2 py-2 transition hover:bg-white/[0.07] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E2C275]"
                         >
-                          <span
-                            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-                              isDark
-                                ? "bg-cyan-500/15 text-cyan-300"
-                                : "bg-teal-50 text-teal-700"
-                            }`}
-                          >
+                          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.09] bg-[#38BDF8]/10 text-[#38BDF8]">
                             <Icon className="h-3.5 w-3.5" />
                           </span>
                           <div>
-                            <div className="text-xs font-semibold">{item.label}</div>
-                            <div
-                              className={`text-[10px] leading-tight ${
-                                isDark ? "text-slate-400" : "text-slate-500"
-                              }`}
-                            >
+                            <div className="text-xs font-semibold text-[#F8FAFC]">
+                              {item.label}
+                            </div>
+                            <div className="text-[10px] leading-tight text-[#94A3B8]">
                               {item.desc}
                             </div>
                           </div>
@@ -247,14 +195,10 @@ export function AppHeader({
             }
             aria-label={ecoMode ? "Switch to 3D mode" : "Switch to Eco mode"}
             aria-pressed={is3DEnabled}
-            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-1.5 py-1.5 text-[11px] font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:px-2 ${
-              isDark
-                ? !ecoMode && is3DEnabled
-                  ? "border-cyan-400/45 bg-cyan-500/20 text-cyan-100 hover:bg-cyan-500/30"
-                  : "border-white/15 bg-white/5 text-slate-300 hover:bg-white/10"
-                : !ecoMode && is3DEnabled
-                  ? "border-teal-300 bg-teal-50 text-teal-900 hover:bg-teal-100"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-1.5 py-1.5 text-[11px] font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E2C275] sm:px-2 ${
+              !ecoMode && is3DEnabled
+                ? "border-[#38BDF8]/40 bg-[#38BDF8]/12 text-[#7DD3FC] hover:bg-[#38BDF8]/20"
+                : "border-white/[0.12] bg-white/[0.04] text-[#94A3B8] hover:bg-white/[0.08]"
             }`}
           >
             {!ecoMode && is3DEnabled ? (
@@ -265,7 +209,7 @@ export function AppHeader({
             <span className="hidden sm:inline">{ecoMode ? "Eco" : "3D"}</span>
           </button>
 
-          <LanguageToggle variant={isDark ? "dark" : "light"} />
+          <LanguageToggle variant="dark" />
 
           <InstallPwaButton />
 
@@ -273,24 +217,12 @@ export function AppHeader({
             type="button"
             onClick={onOpenHistory}
             aria-label={t.header.history}
-            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:gap-1.5 sm:px-3 ${
-              isDark
-                ? "border-white/15 bg-white/5 text-slate-200 hover:bg-white/10"
-                : "border-slate-200 bg-white text-slate-700 shadow-xs hover:border-slate-300 hover:bg-slate-50"
-            }`}
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.04] px-2 py-1.5 text-xs font-medium text-[#E2E8F0] transition hover:border-white/25 hover:bg-white/[0.08] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E2C275] sm:gap-1.5 sm:px-3"
           >
-            <History
-              className={`h-3.5 w-3.5 ${isDark ? "text-slate-300" : "text-slate-500"}`}
-            />
+            <History className="h-3.5 w-3.5 text-[#94A3B8]" />
             <span className="hidden sm:inline">{t.header.history}</span>
             {historyCount > 0 && (
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-                  isDark
-                    ? "bg-cyan-500/25 text-cyan-100"
-                    : "bg-teal-50 text-teal-800"
-                }`}
-              >
+              <span className="rounded-full bg-[#38BDF8]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#7DD3FC]">
                 {historyCount}
               </span>
             )}
@@ -301,14 +233,10 @@ export function AppHeader({
               type="button"
               onClick={onOpenAuth}
               aria-label={userEmail ? t.header.synced : t.header.signIn}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-semibold shadow-xs transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:gap-1.5 sm:px-3 ${
+              className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-semibold shadow-xs transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E2C275] sm:gap-1.5 sm:px-3 ${
                 userEmail
-                  ? isDark
-                    ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-100 hover:bg-emerald-500/25"
-                    : "border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
-                  : isDark
-                    ? "border-cyan-400/40 bg-gradient-to-r from-cyan-500 to-indigo-500 text-white hover:brightness-110"
-                    : "border-teal-700 bg-teal-700 text-white hover:bg-teal-800"
+                  ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-100 hover:bg-emerald-500/25"
+                  : "border-[#E2C275]/50 bg-gradient-to-r from-[#F8FAFC] via-[#F1E8D0] to-[#E2C275] text-[#050814] hover:brightness-105"
               }`}
             >
               <Cloud className="h-3.5 w-3.5" />

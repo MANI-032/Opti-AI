@@ -10,7 +10,7 @@ interface SpatialButtonProps
 }
 
 /**
- * Tactile 3D-elevated CTA button with subtle magnetic micro-tilt and luminous top edge highlight.
+ * Astra Luxury Pearl/Gold Primary & Smoked Glass Secondary Buttons.
  */
 export function SpatialButton({
   variant = "cosmic",
@@ -32,7 +32,7 @@ export function SpatialButton({
     const rect = el.getBoundingClientRect();
     const dx = (e.clientX - (rect.left + rect.width / 2)) / Math.max(1, rect.width);
     const dy = (e.clientY - (rect.top + rect.height / 2)) / Math.max(1, rect.height);
-    setOffset({ x: dx * 7, y: dy * 5 });
+    setOffset({ x: dx * 6, y: dy * 4 });
   };
 
   const handleLeave = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -42,10 +42,10 @@ export function SpatialButton({
 
   const variantClasses =
     variant === "cosmic"
-      ? "border border-cyan-300/40 bg-gradient-to-r from-cyan-500 via-teal-500 to-indigo-500 text-white shadow-[0_14px_34px_-10px_rgba(34,211,238,0.55),inset_0_1px_0_rgba(255,255,255,0.45)] hover:brightness-110"
+      ? "border border-[#E2C275]/55 bg-gradient-to-r from-[#F8FAFC] via-[#F1E8D0] to-[#E2C275] text-[#050814] shadow-[0_14px_38px_-12px_rgba(226,194,117,0.45),inset_0_1px_0_rgba(255,255,255,0.85)] hover:brightness-105"
       : variant === "glass"
-        ? "border border-white/20 bg-white/10 text-white backdrop-blur-md shadow-[0_10px_24px_-12px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.22)] hover:bg-white/15"
-        : "border border-teal-500/30 bg-gradient-to-b from-teal-600 to-teal-700 text-white shadow-[0_10px_24px_-10px_rgba(15,118,110,0.5),inset_0_1px_0_rgba(255,255,255,0.28)] hover:from-teal-500 hover:to-teal-700";
+        ? "border border-white/15 bg-white/[0.06] text-[#F8FAFC] backdrop-blur-xl shadow-[0_10px_28px_-14px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.14)] hover:border-white/30 hover:bg-white/[0.11]"
+        : "border border-[#38BDF8]/40 bg-gradient-to-b from-[#0ea5e9]/90 to-[#0369a1]/90 text-white shadow-[0_10px_26px_-10px_rgba(56,189,248,0.4),inset_0_1px_0_rgba(255,255,255,0.3)] hover:brightness-110";
 
   return (
     <button
@@ -64,7 +64,7 @@ export function SpatialButton({
             }
           : undefined
       }
-      className={`inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 ${variantClasses} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-semibold tracking-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E2C275] focus-visible:ring-offset-2 focus-visible:ring-offset-[#03050C] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 ${variantClasses} ${className}`}
       {...props}
     >
       {children}

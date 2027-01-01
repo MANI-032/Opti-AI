@@ -342,53 +342,61 @@ export default function ClinicKioskPage() {
 
   if (step === "acuity") {
     return (
-      <TestSession
-        calibration={getKioskCalibration()}
-        onComplete={(data) => {
-          setPendingAcuity(data);
-          advanceAfter("acuity", { acuity: data });
-        }}
-        onAbort={() => setStep("queue")}
-      />
+      <div className="clinical-light-room min-h-screen bg-white text-slate-900">
+        <TestSession
+          calibration={getKioskCalibration()}
+          onComplete={(data) => {
+            setPendingAcuity(data);
+            advanceAfter("acuity", { acuity: data });
+          }}
+          onAbort={() => setStep("queue")}
+        />
+      </div>
     );
   }
 
   if (step === "pd") {
     return (
-      <PdMeasurement
-        onComplete={(res) => {
-          setPendingPd(res);
-          advanceAfter("pd", { pd: res });
-        }}
-        onSkipStage={() => {
-          setPendingPd(null);
-          advanceAfter("pd", { pd: null });
-        }}
-      />
+      <div className="clinical-light-room min-h-screen bg-white text-slate-900">
+        <PdMeasurement
+          onComplete={(res) => {
+            setPendingPd(res);
+            advanceAfter("pd", { pd: res });
+          }}
+          onSkipStage={() => {
+            setPendingPd(null);
+            advanceAfter("pd", { pd: null });
+          }}
+        />
+      </div>
     );
   }
 
   if (step === "amsler") {
     return (
-      <AmslerGridTest
-        onComplete={(res) => {
-          setPendingAmsler(res);
-          advanceAfter("amsler", { amsler: res });
-        }}
-        onSkipStage={() => {
-          setPendingAmsler(null);
-          advanceAfter("amsler", { amsler: null });
-        }}
-      />
+      <div className="clinical-light-room min-h-screen bg-white text-slate-900">
+        <AmslerGridTest
+          onComplete={(res) => {
+            setPendingAmsler(res);
+            advanceAfter("amsler", { amsler: res });
+          }}
+          onSkipStage={() => {
+            setPendingAmsler(null);
+            advanceAfter("amsler", { amsler: null });
+          }}
+        />
+      </div>
     );
   }
 
   if (step === "color") {
     return (
-      <ColorVisionTest
-        onComplete={(res) => advanceAfter("color", { color: res })}
-        onSkipStage={() => advanceAfter("color", { color: null })}
-      />
+      <div className="clinical-light-room min-h-screen bg-white text-slate-900">
+        <ColorVisionTest
+          onComplete={(res) => advanceAfter("color", { color: res })}
+          onSkipStage={() => advanceAfter("color", { color: null })}
+        />
+      </div>
     );
   }
 

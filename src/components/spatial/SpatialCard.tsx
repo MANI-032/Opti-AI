@@ -6,29 +6,25 @@ import { useSpatialMode } from "@/lib/three/SpatialProvider";
 interface SpatialCardProps {
   children: React.ReactNode;
   className?: string;
-  /** Dark cosmic glass card vs. crisp light clinical elevated card. */
   variant?: "light" | "dark";
-  /** Maximum tilt angle in degrees (default 5.5). */
   maxTiltDeg?: number;
-  /** Disable tilt explicitly (e.g. for exact measurement surfaces). */
   disableTilt?: boolean;
 }
 
 /**
- * Interactive 3D perspective tilt card with cursor-tracking specular glass sheen
- * and luminous hairline border. Zero layout shift; flattens gracefully in Eco mode.
+ * Astra Smoked Frosted Obsidian Glass Card with razor-thin luminous border,
+ * subtle metallic hover sheen, and spring-damped 3D perspective micro-tilt.
  */
 export function SpatialCard({
   children,
   className = "",
-  variant = "light",
-  maxTiltDeg = 5.5,
+  maxTiltDeg = 4.5,
   disableTilt = false,
 }: SpatialCardProps) {
   const { is3DEnabled } = useSpatialMode();
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [transform, setTransform] = useState(
-    "perspective(1100px) rotateX(0deg) rotateY(0deg) translateZ(0px)"
+    "perspective(1200px) rotateX(0deg) rotateY(0deg) translateZ(0px)"
   );
   const [glare, setGlare] = useState({ x: 50, y: 50, opacity: 0 });
 
@@ -47,22 +43,17 @@ export function SpatialCard({
     const rotX = (0.5 - py) * 2 * maxTiltDeg;
 
     setTransform(
-      `perspective(1100px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) translateZ(6px)`
+      `perspective(1200px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) translateZ(4px)`
     );
     setGlare({ x: px * 100, y: py * 100, opacity: 1 });
   };
 
   const handleLeave = () => {
     setTransform(
-      "perspective(1100px) rotateX(0deg) rotateY(0deg) translateZ(0px)"
+      "perspective(1200px) rotateX(0deg) rotateY(0deg) translateZ(0px)"
     );
     setGlare((prev) => ({ ...prev, opacity: 0 }));
   };
-
-  const surfaceClass =
-    variant === "dark"
-      ? "border-white/15 bg-white/[0.04] text-white backdrop-blur-xl shadow-[0_18px_50px_-20px_rgba(6,182,212,0.28)] hover:border-cyan-300/40"
-      : "border-slate-200/90 bg-white/88 text-slate-900 backdrop-blur-lg shadow-[0_10px_32px_-18px_rgba(15,23,42,0.18)] hover:border-teal-300/70 hover:shadow-[0_18px_40px_-20px_rgba(15,118,110,0.22)]";
 
   return (
     <div
@@ -74,22 +65,18 @@ export function SpatialCard({
         transformStyle: activeTilt ? "preserve-3d" : undefined,
         transition:
           glare.opacity > 0
-            ? "transform 80ms linear, border-color 200ms ease, box-shadow 200ms ease"
-            : "transform 420ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease, box-shadow 200ms ease",
+            ? "transform 90ms linear, border-color 220ms ease, box-shadow 220ms ease"
+            : "transform 440ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 220ms ease",
       }}
-      className={`relative overflow-hidden rounded-2xl border will-change-transform ${surfaceClass} ${className}`}
+      className={`astra-card relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[rgba(11,17,36,0.62)] text-[#F8FAFC] shadow-[0_18px_48px_-24px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl will-change-transform hover:border-[#E2C275]/35 ${className}`}
     >
-      {/* Cursor-tracking specular glass sheen */}
       {activeTilt && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 transition-opacity duration-300"
           style={{
             opacity: glare.opacity,
-            background:
-              variant === "dark"
-                ? `radial-gradient(380px circle at ${glare.x}% ${glare.y}%, rgba(56, 189, 248, 0.16), rgba(129, 140, 248, 0.06) 40%, transparent 70%)`
-                : `radial-gradient(340px circle at ${glare.x}% ${glare.y}%, rgba(20, 184, 166, 0.11), rgba(255, 255, 255, 0.35) 35%, transparent 68%)`,
+            background: `radial-gradient(360px circle at ${glare.x}% ${glare.y}%, rgba(226, 194, 117, 0.09), rgba(56, 189, 248, 0.06) 38%, transparent 70%)`,
           }}
         />
       )}

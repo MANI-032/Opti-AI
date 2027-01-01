@@ -78,9 +78,9 @@ export default function CampaignsPage() {
   const stats = useMemo(() => computeCohortAnalytics(activeRecords), [activeRecords]);
 
   const triageChartData = [
-    { name: "GREEN", count: stats.greenCount, color: "#059669" },
-    { name: "AMBER", count: stats.amberCount, color: "#d97706" },
-    { name: "RED", count: stats.redCount, color: "#e11d48" },
+    { name: "GREEN", count: stats.greenCount, color: "#10b981" },
+    { name: "AMBER", count: stats.amberCount, color: "#e2c275" },
+    { name: "RED", count: stats.redCount, color: "#f43f5e" },
   ];
 
   const handleCreateCampaign = (e: React.FormEvent) => {
@@ -314,9 +314,9 @@ export default function CampaignsPage() {
             <div className="mt-3 h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={triageChartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#64748b" }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b" }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#94a3b8" }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#94a3b8" }} />
                   <Tooltip />
                   <Bar dataKey="count" radius={[8, 8, 0, 0]}>
                     {triageChartData.map((entry) => (
@@ -333,14 +333,14 @@ export default function CampaignsPage() {
             <div className="mt-3 h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={stats.ageBuckets}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="bucket" tick={{ fontSize: 11, fill: "#64748b" }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b" }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                  <XAxis dataKey="bucket" tick={{ fontSize: 11, fill: "#94a3b8" }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#94a3b8" }} />
                   <Tooltip />
                   <Legend wrapperStyle={{ fontSize: "11px" }} />
-                  <Bar dataKey="total" name="Total" fill="#0f766e" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="flagged" name="Flagged" fill="#f59e0b" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="myopiaCount" name="Myopia" fill="#6366f1" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="total" name="Total" fill="#38bdf8" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="flagged" name="Flagged" fill="#e2c275" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="myopiaCount" name="Myopia" fill="#818cf8" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

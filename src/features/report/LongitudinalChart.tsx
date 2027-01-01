@@ -143,26 +143,26 @@ export function LongitudinalChart({ sessions }: LongitudinalChartProps) {
             data={data}
             margin={{ top: 14, right: 24, left: 0, bottom: 8 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-            <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#64748b" }} />
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+            <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#94a3b8" }} />
             <YAxis
               reversed={!isDiopter}
               domain={[yMin, yMax]}
-              tick={{ fontSize: 11, fill: "#64748b" }}
+              tick={{ fontSize: 11, fill: "#94a3b8" }}
               tickFormatter={(v: number) =>
                 isDiopter ? `${v > 0 ? "+" : ""}${v.toFixed(2)}D` : formatLogMar(v)
               }
             />
             <ReferenceLine
               y={0}
-              stroke="#10b981"
+              stroke="#34d399"
               strokeDasharray="4 4"
-              strokeOpacity={0.7}
+              strokeOpacity={0.75}
               label={{
                 value: isDiopter ? "0.00 D" : "20/20 (6/6)",
                 position: "insideTopRight",
                 fontSize: 10,
-                fill: "#047857",
+                fill: "#6ee7b7",
               }}
             />
             <Tooltip
@@ -171,19 +171,19 @@ export function LongitudinalChart({ sessions }: LongitudinalChartProps) {
                 const d = payload[0]?.payload as (typeof data)[number] | undefined;
                 if (!d) return null;
                 return (
-                  <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
-                    <div className="font-semibold text-slate-900">
+                  <div className="rounded-xl border border-white/15 bg-[#070C1B]/95 px-3 py-2 text-xs text-[#F8FAFC] shadow-xl">
+                    <div className="font-semibold text-[#F8FAFC]">
                       Check #{d.index}
                     </div>
-                    <div className="text-[11px] text-slate-400">{d.fullDate}</div>
+                    <div className="text-[11px] text-[#94A3B8]">{d.fullDate}</div>
                     <div className="mt-1.5 space-y-0.5 font-mono text-[11px]">
-                      <div className="text-teal-700">
+                      <div className="text-[#38BDF8]">
                         Left (OS): {formatDiopter(d.leftD)} ({formatLogMar(d.leftLogMar)})
                       </div>
-                      <div className="text-indigo-700">
+                      <div className="text-[#E2C275]">
                         Right (OD): {formatDiopter(d.rightD)} ({formatLogMar(d.rightLogMar)})
                       </div>
-                      <div className="text-slate-600">Quality: {d.reliability}%</div>
+                      <div className="text-[#CBD5E1]">Quality: {d.reliability}%</div>
                     </div>
                   </div>
                 );
@@ -194,19 +194,19 @@ export function LongitudinalChart({ sessions }: LongitudinalChartProps) {
               type="monotone"
               dataKey={isDiopter ? "leftD" : "leftLogMar"}
               name="Left Eye (OS)"
-              stroke="#0f766e"
+              stroke="#38bdf8"
               strokeWidth={2.4}
-              dot={{ r: 5, strokeWidth: 2, stroke: "#ffffff" }}
+              dot={{ r: 5, strokeWidth: 2, stroke: "#070c1b" }}
               isAnimationActive={false}
             />
             <Line
               type="monotone"
               dataKey={isDiopter ? "rightD" : "rightLogMar"}
               name="Right Eye (OD)"
-              stroke="#4f46e5"
+              stroke="#e2c275"
               strokeWidth={2.4}
               strokeDasharray="4 2"
-              dot={{ r: 4, strokeWidth: 1.5, stroke: "#ffffff" }}
+              dot={{ r: 4, strokeWidth: 1.5, stroke: "#070c1b" }}
               isAnimationActive={false}
             />
           </LineChart>

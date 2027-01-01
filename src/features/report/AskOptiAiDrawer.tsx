@@ -39,10 +39,10 @@ export function AskOptiAiDrawer({ context }: AskOptiAiDrawerProps) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex w-full items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50/80 via-white to-cyan-50/70 px-5 py-3.5 text-left text-xs font-semibold text-slate-900 shadow-2xs transition hover:border-indigo-300"
+        className="inline-flex w-full items-center justify-between gap-3 rounded-2xl border border-[#818CF8]/35 bg-gradient-to-r from-[#818CF8]/14 via-[#0B1124]/80 to-[#38BDF8]/12 px-5 py-3.5 text-left text-xs font-semibold text-[#F8FAFC] shadow-2xs backdrop-blur-xl transition hover:border-[#E2C275]/45"
       >
         <span className="inline-flex items-center gap-2">
-          <MessageSquareHeart className="h-4 w-4 text-indigo-600" />
+          <MessageSquareHeart className="h-4 w-4 text-[#818CF8]" />
           {lang === "hi"
             ? "OptiAI से पूछें — अपने परिणाम को सरल भाषा में समझें"
             : lang === "te"

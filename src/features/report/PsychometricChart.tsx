@@ -101,22 +101,22 @@ function SingleEyeChart({ eyeResult, title }: { eyeResult: EyeTestResult; title:
             data={data}
             margin={{ top: 16, right: 78, left: -4, bottom: 18 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
             <XAxis
               dataKey="trial"
-              tick={{ fontSize: 11, fill: "#64748b" }}
+              tick={{ fontSize: 11, fill: "#94a3b8" }}
               label={{
                 value: "Trial Number",
                 position: "insideBottom",
                 offset: -11,
                 fontSize: 11,
-                fill: "#64748b",
+                fill: "#cbd5e1",
               }}
             />
             <YAxis
               reversed
               domain={[yMin, yMax]}
-              tick={{ fontSize: 11, fill: "#64748b" }}
+              tick={{ fontSize: 11, fill: "#94a3b8" }}
               tickFormatter={(v: number) => formatLogMar(v)}
             />
             <Tooltip
@@ -125,11 +125,11 @@ function SingleEyeChart({ eyeResult, title }: { eyeResult: EyeTestResult; title:
                 const d = payload[0]?.payload as ChartDatum | undefined;
                 if (!d) return null;
                 return (
-                  <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs shadow-md">
-                    <div className="font-semibold text-slate-900">
+                  <div className="rounded-xl border border-white/15 bg-[#070C1B]/95 px-3 py-2.5 text-xs text-[#F8FAFC] shadow-xl">
+                    <div className="font-semibold text-[#F8FAFC]">
                       Trial #{d.trial}
                     </div>
-                    <div className="mt-1 space-y-0.5 font-mono text-[11px] text-slate-600">
+                    <div className="mt-1 space-y-0.5 font-mono text-[11px] text-[#CBD5E1]">
                       <div>
                         Stimulus: {formatLogMar(d.stimulus)} (
                         {logMarToSnellen(d.stimulus).metric})
@@ -144,10 +144,10 @@ function SingleEyeChart({ eyeResult, title }: { eyeResult: EyeTestResult; title:
                         <span
                           className={
                             d.skipped
-                              ? "text-amber-700"
+                              ? "text-[#F3D796]"
                               : d.correct
-                                ? "text-emerald-700"
-                                : "text-rose-700"
+                                ? "text-[#6EE7B7]"
+                                : "text-[#FDA4AF]"
                           }
                         >
                           {d.skipped
@@ -168,47 +168,47 @@ function SingleEyeChart({ eyeResult, title }: { eyeResult: EyeTestResult; title:
             />
             <ReferenceLine
               y={eyeResult.estimate.mean}
-              stroke="#0f766e"
+              stroke="#38bdf8"
               strokeDasharray="5 4"
-              strokeOpacity={0.85}
+              strokeOpacity={0.9}
               label={{
                 value: `Est. ${formatLogMar(eyeResult.estimate.mean)}`,
                 position: "right",
                 offset: 8,
                 fontSize: 10,
                 fontWeight: 600,
-                fill: "#0f766e",
+                fill: "#7dd3fc",
               }}
             />
             {eyeResult.minRenderableLogMar !== undefined &&
               eyeResult.minRenderableLogMar > -0.15 && (
                 <ReferenceLine
                   y={eyeResult.minRenderableLogMar}
-                  stroke="#d97706"
+                  stroke="#e2c275"
                   strokeDasharray="3 3"
-                  strokeOpacity={0.7}
+                  strokeOpacity={0.8}
                   label={{
                     value: "Screen limit",
                     position: "insideTopRight",
                     fontSize: 9,
                     fontWeight: 600,
-                    fill: "#b45309",
+                    fill: "#f3d796",
                   }}
                 />
               )}
             <Area
               type="monotone"
               dataKey="ciBand"
-              fill="#5eead4"
-              fillOpacity={0.35}
-              stroke="#0d9488"
+              fill="#38bdf8"
+              fillOpacity={0.18}
+              stroke="#38bdf8"
               strokeOpacity={0.45}
               isAnimationActive={false}
             />
             <Line
               type="monotone"
               dataKey="posteriorMean"
-              stroke="#0f766e"
+              stroke="#38bdf8"
               strokeWidth={2.4}
               dot={false}
               isAnimationActive={false}

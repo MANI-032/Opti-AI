@@ -52,9 +52,11 @@ import {
 import { ProfileSwitcher } from "@/features/family/ProfileSwitcher";
 import type { HeroOpticalMode } from "@/features/hero3d/OpticalEyeHero3D";
 
-const OpticalEyeHero3D = dynamic(
+const AstraOpticalSculpture3D = dynamic(
   () =>
-    import("@/features/hero3d/OpticalEyeHero3D").then((m) => m.OpticalEyeHero3D),
+    import("@/features/hero3d/AstraOpticalSculpture3D").then(
+      (m) => m.AstraOpticalSculpture3D
+    ),
   { ssr: false }
 );
 import { AuthModal } from "@/features/auth/AuthModal";
@@ -466,30 +468,188 @@ export default function HomePage() {
     view === "amsler" ||
     view === "color";
 
+  if (isFullscreenFlow) {
+    return (
+      <div className="clinical-light-room min-h-screen bg-white text-slate-900">
+        {view === "testing" && calibration && (
+          <TestSession
+            calibration={calibration}
+            onRemoteSessionChange={(newId) =>
+              setCalibration((prev) => (prev ? { ...prev, remoteSessionId: newId } : prev))
+            }
+            onComplete={(data) => {
+              setPendingAcuity(data);
+              advanceAfter("testing", { acuity: data });
+            }}
+            onAbort={() => setView("calibration")}
+          />
+        )}
+
+        {view === "duochrome" && pendingAcuity && (
+          <DuochromeTest
+            remoteSessionId={calibration?.remoteSessionId ?? null}
+            onComplete={(res) => {
+              setPendingDuochrome(res);
+              advanceAfter("duochrome", { duochrome: res });
+            }}
+            onSkipStage={() => {
+              setPendingDuochrome(null);
+              advanceAfter("duochrome", { duochrome: null });
+            }}
+          />
+        )}
+
+        {view === "near" && calibration && pendingAcuity && (
+          <NearVisionTest
+            calibration={calibration}
+            onComplete={(res) => {
+              setPendingNear(res);
+              advanceAfter("near", { near: res });
+            }}
+            onSkipStage={() => {
+              setPendingNear(null);
+              advanceAfter("near", { near: null });
+            }}
+          />
+        )}
+
+        {view === "contrast" && calibration && pendingAcuity && (
+          <ContrastTest
+            calibration={calibration}
+            worseEyeLogMar={Math.max(
+              pendingAcuity.leftEye.estimate.mean,
+              pendingAcuity.rightEye.estimate.mean
+            )}
+            onComplete={(res) => {
+              setPendingContrast(res);
+              advanceAfter("contrast", { contrast: res });
+            }}
+            onSkipStage={() => {
+              setPendingContrast(null);
+              advanceAfter("contrast", { contrast: null });
+            }}
+          />
+        )}
+
+        {view === "astigmatism" && pendingAcuity && (
+          <AstigmatismDial
+            remoteSessionId={calibration?.remoteSessionId ?? null}
+            onComplete={(res) => {
+              setPendingAstigmatism(res);
+              advanceAfter("astigmatism", { astigmatism: res });
+            }}
+            onSkipStage={() => {
+              setPendingAstigmatism(null);
+              advanceAfter("astigmatism", { astigmatism: null });
+            }}
+          />
+        )}
+
+        {view === "pd" && pendingAcuity && (
+          <PdMeasurement
+            onComplete={(res) => {
+              setPendingPd(res);
+              advanceAfter("pd", { pd: res });
+            }}
+            onSkipStage={() => {
+              setPendingPd(null);
+              advanceAfter("pd", { pd: null });
+            }}
+          />
+        )}
+
+        {view === "amsler" && pendingAcuity && (
+          <AmslerGridTest
+            onComplete={(res) => {
+              setPendingAmsler(res);
+              advanceAfter("amsler", { amsler: res });
+            }}
+            onSkipStage={() => {
+              setPendingAmsler(null);
+              advanceAfter("amsler", { amsler: null });
+            }}
+          />
+        )}
+
+        {view === "color" && pendingAcuity && (
+          <ColorVisionTest
+            onComplete={(res) => advanceAfter("color", { color: res })}
+            onSkipStage={() => advanceAfter("color", { color: null })}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div
-      className={
-        view === "landing"
-          ? "min-h-screen bg-[#f4f7fb]"
-          : isFullscreenFlow
-            ? "min-h-screen bg-white"
-            : "min-h-screen bg-[#f4f7fb]"
-      }
-    >
-      {!isFullscreenFlow && view !== "landing" && (
-        <AppHeader
-          variant="light"
-          historyCount={history.length}
-          userEmail={auth.user?.email ?? null}
-          onGoHome={() => setView("landing")}
-          onOpenHistory={handleOpenHistory}
-          onOpenAuth={() => setShowAuthModal(true)}
-        />
+    <div className="min-h-screen bg-[#03050C] text-[#F8FAFC]">
+      {view !== "landing" && (
+        <SpatialBackdrop variant="clinical">
+          <AppHeader
+            variant="dark"
+            historyCount={history.length}
+            userEmail={auth.user?.email ?? null}
+            onGoHome={() => setView("landing")}
+            onOpenHistory={handleOpenHistory}
+            onOpenAuth={() => setShowAuthModal(true)}
+          />
+
+          {view === "calibration" && (
+            <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+              <CalibrationStudio
+                onBackHome={() => setView("landing")}
+                onComplete={handleCalibrationComplete}
+              />
+            </main>
+          )}
+
+          {view === "report" && activeReport && (
+            <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+              <ScreeningReport
+                key={activeReport.id}
+                session={activeReport}
+                history={history}
+                userId={auth.user?.id ?? null}
+                autoOpenCertificate={autoOpenCertForId === activeReport.id}
+                onSelectSession={(s) => {
+                  setAutoOpenCertForId(null);
+                  setActiveReport(s);
+                }}
+                onDeleteSession={handleDeleteSession}
+                onClearHistory={handleClearHistory}
+                onStartNewTest={() => setView("calibration")}
+              />
+            </main>
+          )}
+
+          {view === "history" && (
+            <main className="mx-auto max-w-3xl px-4 py-16 text-center sm:px-6">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.06] text-[#E2C275]">
+                <Eye className="h-7 w-7" />
+              </div>
+              <h2 className="mt-4 text-xl font-semibold text-[#F8FAFC]">
+                No saved checks yet
+              </h2>
+              <p className="mt-1.5 text-sm text-[#94A3B8]">
+                Complete your first guided check to see your estimated eyesight power and
+                track changes over time.
+              </p>
+              <SpatialButton
+                variant="cosmic"
+                onClick={() => setView("calibration")}
+                className="mt-6"
+              >
+                <Sparkles className="h-4 w-4" />
+                Start First Check
+              </SpatialButton>
+            </main>
+          )}
+        </SpatialBackdrop>
       )}
 
       {view === "landing" && (
         <>
-          {/* ============ COSMIC 3D OPTICAL EYE HERO ============ */}
+          {/* ============ ASTRA COSMIC 3D OPTICAL ASTROLABE HERO ============ */}
           <SpatialBackdrop variant="cosmic" className="pb-14 sm:pb-20">
             <AppHeader
               variant="dark"
@@ -500,14 +660,14 @@ export default function HomePage() {
               onOpenAuth={() => setShowAuthModal(true)}
             />
 
-            <section className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-10">
+            <section className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-12">
               {challengeInfo && (
-                <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-400/35 bg-gradient-to-r from-cyan-500/15 via-indigo-500/15 to-fuchsia-500/15 px-4 py-3 text-xs text-white backdrop-blur-md">
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2C275]/35 bg-[#E2C275]/10 px-4 py-3 text-xs text-[#F8FAFC] backdrop-blur-md">
                   <div className="flex items-center gap-2.5">
-                    <Rocket className="h-4 w-4 shrink-0 text-cyan-300" />
+                    <Rocket className="h-4 w-4 shrink-0 text-[#E2C275]" />
                     <span>
                       <strong>{challengeInfo.by}</strong> unlocked{" "}
-                      <strong className="text-cyan-200">{challengeInfo.rankLabel}</strong>
+                      <strong className="text-[#F3D796]">{challengeInfo.rankLabel}</strong>
                       {challengeInfo.acuity ? ` (${challengeInfo.acuity})` : ""} on OptiAI —
                       Can you beat their vision rank?
                     </span>
@@ -516,7 +676,7 @@ export default function HomePage() {
                     <button
                       type="button"
                       onClick={() => setView("calibration")}
-                      className="rounded-lg bg-cyan-500 px-3 py-1.5 text-[11px] font-semibold text-slate-950 hover:bg-cyan-400"
+                      className="rounded-lg bg-[#E2C275] px-3 py-1.5 text-[11px] font-semibold text-[#050814] hover:brightness-105"
                     >
                       Accept Challenge →
                     </button>
@@ -533,41 +693,41 @@ export default function HomePage() {
               )}
 
               <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-8">
-                {/* Left Column: Headline, Trust Metrics, Spatial CTA */}
+                {/* Left Column: Editorial Astra Typography & Trust Strip */}
                 <motion.div
                   initial={{ opacity: 0, y: 18 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
                   className="lg:col-span-5"
                 >
-                  <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-3 py-1 text-xs font-medium text-emerald-200 backdrop-blur-md">
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-[#E2C275]/30 bg-[#E2C275]/[0.08] px-3 py-1 text-[11px] font-medium tracking-wide text-[#F3D796] backdrop-blur-md">
                     <Lock className="h-3 w-3" />
                     <span>{t.landing.privacyBadge}</span>
                   </div>
 
-                  <h1 className="mt-5 text-4xl font-bold tracking-tight text-white sm:text-5xl lg:leading-[1.08]">
+                  <h1 className="font-display mt-5 text-4xl font-semibold tracking-tight text-[#F8FAFC] sm:text-5xl lg:text-[54px] lg:leading-[1.05]">
                     {t.landing.headlineStart}{" "}
-                    <span className="bg-gradient-to-r from-cyan-300 via-teal-200 to-indigo-300 bg-clip-text text-transparent">
+                    <span className="bg-gradient-to-r from-[#F8FAFC] via-[#E2C275] to-[#38BDF8] bg-clip-text text-transparent">
                       {t.landing.headlineAccent}
                     </span>
                   </h1>
 
-                  <p className="mt-4 max-w-lg text-sm leading-relaxed text-slate-300 sm:text-base">
+                  <p className="mt-5 max-w-lg text-sm leading-relaxed text-[#94A3B8] sm:text-base">
                     {t.landing.subtitle}
                   </p>
 
-                  {/* Live Clinical Trust Strip */}
-                  <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[11px] font-medium text-cyan-200/85">
-                    <span>ISO 8596</span>
+                  {/* Refined Monospace Clinical Trust Strip */}
+                  <div className="mt-6 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-mono text-[11px] font-medium text-[#CBD5E1]">
+                    <span>113+ Optical Tests</span>
                     <span className="text-white/25">·</span>
                     <span>Bayesian QUEST</span>
                     <span className="text-white/25">·</span>
-                    <span>100% On-Device</span>
+                    <span>15 Live Studios</span>
                     <span className="text-white/25">·</span>
-                    <span>EN / తెలుగు / हिंदी</span>
+                    <span className="text-[#E2C275]">EN / తెలుగు / हिंदी</span>
                   </div>
 
-                  <div className="mt-7 flex min-h-[54px] flex-wrap items-center gap-3">
+                  <div className="mt-8 flex min-h-[54px] flex-wrap items-center gap-3">
                     <SpatialButton
                       variant="cosmic"
                       onClick={() => setView("calibration")}
@@ -588,17 +748,17 @@ export default function HomePage() {
                     )}
                   </div>
 
-                  <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-400">
+                  <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#94A3B8]">
                     <span className="inline-flex items-center gap-1.5">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#38BDF8]" />
                       {t.landing.bulletCard}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#38BDF8]" />
                       {t.landing.bulletNoAccount}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#38BDF8]" />
                       {t.landing.bulletSteps}
                     </span>
                   </div>
@@ -608,7 +768,7 @@ export default function HomePage() {
                   </div>
                 </motion.div>
 
-                {/* Right Column: Live GLSL 3D Optical Eye Hero + Mode Pills */}
+                {/* Right Column: Procedural 3D Optical Astrolabe Sculpture */}
                 <motion.div
                   initial={{ opacity: 0, scale: 0.96, y: 12 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -619,13 +779,13 @@ export default function HomePage() {
                   }}
                   className="lg:col-span-7"
                 >
-                  <OpticalEyeHero3D mode={heroMode} onChangeMode={setHeroMode} />
+                  <AstraOpticalSculpture3D mode={heroMode} onChangeMode={setHeroMode} />
                 </motion.div>
               </div>
             </section>
           </SpatialBackdrop>
 
-          {/* ============ 3D SPATIAL BENTO GRID & DETAILS ============ */}
+          {/* ============ SMOKED OBSIDIAN SPATIAL BENTO GRID ============ */}
           <SpatialBackdrop variant="clinical">
             <main className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
               <motion.div
@@ -648,22 +808,22 @@ export default function HomePage() {
                 className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
               >
                 <MiniPill
-                  icon={<Mic className="h-4 w-4 text-teal-700" />}
+                  icon={<Mic className="h-4 w-4 text-[#E2C275]" />}
                   label={t.landing.pillVoiceTitle}
                   desc={t.landing.pillVoiceDesc}
                 />
                 <MiniPill
-                  icon={<Smartphone className="h-4 w-4 text-teal-700" />}
+                  icon={<Smartphone className="h-4 w-4 text-[#38BDF8]" />}
                   label={t.landing.pillRemoteTitle}
                   desc={t.landing.pillRemoteDesc}
                 />
                 <MiniPill
-                  icon={<SunMedium className="h-4 w-4 text-teal-700" />}
+                  icon={<SunMedium className="h-4 w-4 text-[#E2C275]" />}
                   label={t.landing.pillContrastTitle}
                   desc={t.landing.pillContrastDesc}
                 />
                 <MiniPill
-                  icon={<Compass className="h-4 w-4 text-teal-700" />}
+                  icon={<Compass className="h-4 w-4 text-[#818CF8]" />}
                   label={t.landing.pillAstigTitle}
                   desc={t.landing.pillAstigDesc}
                 />
@@ -673,19 +833,19 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => setShowHowItWorks((v) => !v)}
-                  className="flex w-full items-center justify-between px-5 py-3.5 text-xs font-semibold text-slate-700 hover:text-slate-900"
+                  className="flex w-full items-center justify-between px-5 py-3.5 text-xs font-semibold text-[#E2E8F0] hover:text-[#F8FAFC]"
                 >
                   <span>{t.landing.howItWorks}</span>
                   {showHowItWorks ? (
-                    <ChevronUp className="h-4 w-4" />
+                    <ChevronUp className="h-4 w-4 text-[#E2C275]" />
                   ) : (
-                    <ChevronDown className="h-4 w-4" />
+                    <ChevronDown className="h-4 w-4 text-[#E2C275]" />
                   )}
                 </button>
                 {showHowItWorks && (
-                  <div className="grid gap-4 border-t border-slate-100 px-5 py-4 text-xs leading-relaxed text-slate-600 sm:grid-cols-3">
+                  <div className="grid gap-4 border-t border-white/[0.09] px-5 py-4 text-xs leading-relaxed text-[#94A3B8] sm:grid-cols-3">
                     <div>
-                      <strong className="font-semibold text-slate-800">Nyquist-Safe Optics</strong>
+                      <strong className="font-semibold text-[#F8FAFC]">Nyquist-Safe Optics</strong>
                       <p className="mt-1">
                         5-arcminute Tumbling E &amp; Landolt C optotypes enforce ≥1.5
                         physical device pixels per stroke with HiDPI canvas snapping at
@@ -693,7 +853,7 @@ export default function HomePage() {
                       </p>
                     </div>
                     <div>
-                      <strong className="font-semibold text-slate-800">Bayesian QUEST + Defocus Model</strong>
+                      <strong className="font-semibold text-[#F8FAFC]">Bayesian QUEST + Defocus Model</strong>
                       <p className="mt-1">
                         Adaptive 4-AFC LogMAR thresholds map via published Blendowske (2015) /
                         Smith (1991) curves into 0.25 D steps, refined by Red–Green Duochrome
@@ -701,7 +861,7 @@ export default function HomePage() {
                       </p>
                     </div>
                     <div>
-                      <strong className="font-semibold text-slate-800">Local Computer Vision</strong>
+                      <strong className="font-semibold text-[#F8FAFC]">Local Computer Vision</strong>
                       <p className="mt-1">
                         Self-hosted MediaPipe iris tracking runs in WebAssembly/WebGL for live
                         distance, PD, lighting, and anti-squint guardrails with zero video uploads.
@@ -748,86 +908,86 @@ export default function HomePage() {
               </div>
 
               {/* Explore Studios & DPDP/GDPR Privacy Vault Strip */}
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-200/80 pt-5 text-xs">
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-2.5 border-t border-white/[0.09] pt-6 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
                     href="/lens-lab"
                     prefetch={false}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.11] bg-white/[0.04] px-3 py-2 font-semibold text-[#E2E8F0] transition hover:border-[#E2C275]/40 hover:bg-white/[0.08]"
                   >
-                    <Layers className="h-3.5 w-3.5 text-cyan-700" />
+                    <Layers className="h-3.5 w-3.5 text-[#38BDF8]" />
                     Lens Lab
                   </Link>
                   <Link
                     href="/myopia-risk"
                     prefetch={false}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.11] bg-white/[0.04] px-3 py-2 font-semibold text-[#E2E8F0] transition hover:border-[#E2C275]/40 hover:bg-white/[0.08]"
                   >
-                    <TrendingDown className="h-3.5 w-3.5 text-emerald-700" />
+                    <TrendingDown className="h-3.5 w-3.5 text-emerald-400" />
                     Myopia Risk
                   </Link>
                   <Link
                     href="/tryon"
                     prefetch={false}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.11] bg-white/[0.04] px-3 py-2 font-semibold text-[#E2E8F0] transition hover:border-[#E2C275]/40 hover:bg-white/[0.08]"
                   >
-                    <Glasses className="h-3.5 w-3.5 text-indigo-600" />
+                    <Glasses className="h-3.5 w-3.5 text-[#818CF8]" />
                     AR Try-On
                   </Link>
                   <Link
                     href="/games"
                     prefetch={false}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.11] bg-white/[0.04] px-3 py-2 font-semibold text-[#E2E8F0] transition hover:border-[#E2C275]/40 hover:bg-white/[0.08]"
                   >
-                    <Gamepad2 className="h-3.5 w-3.5 text-fuchsia-600" />
+                    <Gamepad2 className="h-3.5 w-3.5 text-[#E2C275]" />
                     Vision Gym
                   </Link>
                   <Link
                     href="/coach"
                     prefetch={false}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.11] bg-white/[0.04] px-3 py-2 font-semibold text-[#E2E8F0] transition hover:border-[#E2C275]/40 hover:bg-white/[0.08]"
                   >
-                    <HeartPulse className="h-3.5 w-3.5 text-teal-700" />
+                    <HeartPulse className="h-3.5 w-3.5 text-[#38BDF8]" />
                     Eye Coach
                   </Link>
                   <Link
                     href="/campaigns"
                     prefetch={false}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.11] bg-white/[0.04] px-3 py-2 font-semibold text-[#E2E8F0] transition hover:border-[#E2C275]/40 hover:bg-white/[0.08]"
                   >
-                    <Users className="h-3.5 w-3.5 text-teal-700" />
+                    <Users className="h-3.5 w-3.5 text-[#38BDF8]" />
                     Campaigns
                   </Link>
                   <Link
                     href="/doctor"
                     prefetch={false}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.11] bg-white/[0.04] px-3 py-2 font-semibold text-[#E2E8F0] transition hover:border-[#E2C275]/40 hover:bg-white/[0.08]"
                   >
-                    <Stethoscope className="h-3.5 w-3.5 text-slate-700" />
+                    <Stethoscope className="h-3.5 w-3.5 text-[#E2C275]" />
                     Doctor Portal
                   </Link>
                   <Link
                     href="/about"
                     prefetch={false}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.11] bg-white/[0.04] px-3 py-2 font-semibold text-[#E2E8F0] transition hover:border-[#E2C275]/40 hover:bg-white/[0.08]"
                   >
-                    <Info className="h-3.5 w-3.5 text-indigo-700" />
+                    <Info className="h-3.5 w-3.5 text-[#818CF8]" />
                     Science &amp; Partners
                   </Link>
                   <Link
                     href="/calibration"
                     prefetch={false}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50 md:hidden"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.11] bg-white/[0.04] px-3 py-2 font-semibold text-[#E2E8F0] transition hover:border-[#E2C275]/40 hover:bg-white/[0.08] md:hidden"
                   >
-                    <Sparkles className="h-3.5 w-3.5 text-teal-700" />
+                    <Sparkles className="h-3.5 w-3.5 text-[#E2C275]" />
                     Calibration
                   </Link>
                   <Link
                     href="/clinic"
                     prefetch={false}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50 md:hidden"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.11] bg-white/[0.04] px-3 py-2 font-semibold text-[#E2E8F0] transition hover:border-[#E2C275]/40 hover:bg-white/[0.08] md:hidden"
                   >
-                    <Building2 className="h-3.5 w-3.5 text-teal-700" />
+                    <Building2 className="h-3.5 w-3.5 text-[#38BDF8]" />
                     Clinic
                   </Link>
                 </div>
@@ -835,150 +995,15 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => setShowVaultModal(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-emerald-300 hover:bg-emerald-50/60"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/25 bg-emerald-500/[0.08] px-3 py-2 font-semibold text-emerald-200 transition hover:border-emerald-400/45 hover:bg-emerald-500/[0.14]"
                 >
-                  <Shield className="h-3.5 w-3.5 text-emerald-700" />
+                  <Shield className="h-3.5 w-3.5 text-emerald-400" />
                   Data &amp; Privacy Vault
                 </button>
               </div>
             </main>
           </SpatialBackdrop>
         </>
-      )}
-
-      {view === "calibration" && (
-        <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-          <CalibrationStudio
-            onBackHome={() => setView("landing")}
-            onComplete={handleCalibrationComplete}
-          />
-        </main>
-      )}
-
-      {view === "testing" && calibration && (
-        <TestSession
-          calibration={calibration}
-          onRemoteSessionChange={(newId) =>
-            setCalibration((prev) => (prev ? { ...prev, remoteSessionId: newId } : prev))
-          }
-          onComplete={(data) => {
-            setPendingAcuity(data);
-            advanceAfter("testing", { acuity: data });
-          }}
-          onAbort={() => setView("calibration")}
-        />
-      )}
-
-      {view === "duochrome" && pendingAcuity && (
-        <DuochromeTest
-          remoteSessionId={calibration?.remoteSessionId ?? null}
-          onComplete={(res) => {
-            setPendingDuochrome(res);
-            advanceAfter("duochrome", { duochrome: res });
-          }}
-          onSkipStage={() => {
-            setPendingDuochrome(null);
-            advanceAfter("duochrome", { duochrome: null });
-          }}
-        />
-      )}
-
-      {view === "near" && calibration && pendingAcuity && (
-        <NearVisionTest
-          calibration={calibration}
-          onComplete={(res) => {
-            setPendingNear(res);
-            advanceAfter("near", { near: res });
-          }}
-          onSkipStage={() => {
-            setPendingNear(null);
-            advanceAfter("near", { near: null });
-          }}
-        />
-      )}
-
-      {view === "contrast" && calibration && pendingAcuity && (
-        <ContrastTest
-          calibration={calibration}
-          worseEyeLogMar={Math.max(
-            pendingAcuity.leftEye.estimate.mean,
-            pendingAcuity.rightEye.estimate.mean
-          )}
-          onComplete={(res) => {
-            setPendingContrast(res);
-            advanceAfter("contrast", { contrast: res });
-          }}
-          onSkipStage={() => {
-            setPendingContrast(null);
-            advanceAfter("contrast", { contrast: null });
-          }}
-        />
-      )}
-
-      {view === "astigmatism" && pendingAcuity && (
-        <AstigmatismDial
-          remoteSessionId={calibration?.remoteSessionId ?? null}
-          onComplete={(res) => {
-            setPendingAstigmatism(res);
-            advanceAfter("astigmatism", { astigmatism: res });
-          }}
-          onSkipStage={() => {
-            setPendingAstigmatism(null);
-            advanceAfter("astigmatism", { astigmatism: null });
-          }}
-        />
-      )}
-
-      {view === "pd" && pendingAcuity && (
-        <PdMeasurement
-          onComplete={(res) => {
-            setPendingPd(res);
-            advanceAfter("pd", { pd: res });
-          }}
-          onSkipStage={() => {
-            setPendingPd(null);
-            advanceAfter("pd", { pd: null });
-          }}
-        />
-      )}
-
-      {view === "amsler" && pendingAcuity && (
-        <AmslerGridTest
-          onComplete={(res) => {
-            setPendingAmsler(res);
-            advanceAfter("amsler", { amsler: res });
-          }}
-          onSkipStage={() => {
-            setPendingAmsler(null);
-            advanceAfter("amsler", { amsler: null });
-          }}
-        />
-      )}
-
-      {view === "color" && pendingAcuity && (
-        <ColorVisionTest
-          onComplete={(res) => advanceAfter("color", { color: res })}
-          onSkipStage={() => advanceAfter("color", { color: null })}
-        />
-      )}
-
-      {view === "report" && activeReport && (
-        <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-          <ScreeningReport
-            key={activeReport.id}
-            session={activeReport}
-            history={history}
-            userId={auth.user?.id ?? null}
-            autoOpenCertificate={autoOpenCertForId === activeReport.id}
-            onSelectSession={(s) => {
-              setAutoOpenCertForId(null);
-              setActiveReport(s);
-            }}
-            onDeleteSession={handleDeleteSession}
-            onClearHistory={handleClearHistory}
-            onStartNewTest={() => setView("calibration")}
-          />
-        </main>
       )}
 
       {showVaultModal && (
@@ -1011,29 +1036,6 @@ export default function HomePage() {
           }}
         />
       )}
-
-      {view === "history" && (
-        <main className="mx-auto max-w-3xl px-4 py-16 text-center sm:px-6">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-            <Eye className="h-7 w-7" />
-          </div>
-          <h2 className="mt-4 text-xl font-semibold text-slate-900">
-            No saved checks yet
-          </h2>
-          <p className="mt-1.5 text-sm text-slate-600">
-            Complete your first guided check to see your estimated eyesight power and
-            track changes over time.
-          </p>
-          <button
-            type="button"
-            onClick={() => setView("calibration")}
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-teal-800"
-          >
-            <Sparkles className="h-4 w-4" />
-            Start First Check
-          </button>
-        </main>
-      )}
     </div>
   );
 }
@@ -1049,11 +1051,11 @@ function StepCard({
 }) {
   return (
     <SpatialCard className="p-5">
-      <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-cyan-600 text-xs font-bold text-white shadow-sm shadow-teal-600/25">
+      <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#E2C275]/45 bg-[#E2C275]/14 font-mono text-xs font-bold text-[#F3D796]">
         {num}
       </div>
-      <h2 className="mt-3 text-sm font-semibold text-slate-900">{title}</h2>
-      <p className="mt-1 text-xs leading-relaxed text-slate-600">{desc}</p>
+      <h2 className="mt-3.5 text-sm font-semibold text-[#F8FAFC]">{title}</h2>
+      <p className="mt-1.5 text-xs leading-relaxed text-[#94A3B8]">{desc}</p>
     </SpatialCard>
   );
 }
@@ -1070,12 +1072,12 @@ function MiniPill({
   return (
     <SpatialCard className="px-4 py-3.5" maxTiltDeg={4.5}>
       <div className="flex items-start gap-2.5">
-        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-50 ring-1 ring-teal-200/70">
+        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.09] bg-white/[0.04]">
           {icon}
         </span>
         <div>
-          <div className="text-xs font-semibold text-slate-900">{label}</div>
-          <div className="text-[11px] text-slate-500">{desc}</div>
+          <div className="text-xs font-semibold text-[#F8FAFC]">{label}</div>
+          <div className="text-[11px] text-[#94A3B8]">{desc}</div>
         </div>
       </div>
     </SpatialCard>

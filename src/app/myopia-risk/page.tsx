@@ -265,11 +265,11 @@ export default function MyopiaRiskPage() {
                     data={assessment.projection}
                     margin={{ top: 10, right: 20, left: 4, bottom: 8 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#64748b" }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#94a3b8" }} />
                     <YAxis
                       tickFormatter={(v: number) => `${v.toFixed(1)} D`}
-                      tick={{ fontSize: 11, fill: "#64748b" }}
+                      tick={{ fontSize: 11, fill: "#94a3b8" }}
                     />
                     <Tooltip
                       formatter={(val: unknown) => [
@@ -282,7 +282,7 @@ export default function MyopiaRiskPage() {
                       type="monotone"
                       dataKey="currentHabitSphD"
                       name="Current Path"
-                      stroke="#e11d48"
+                      stroke="#fb7185"
                       strokeWidth={2.5}
                       dot={{ r: 4 }}
                     />
@@ -290,7 +290,7 @@ export default function MyopiaRiskPage() {
                       type="monotone"
                       dataKey="protectedHabitSphD"
                       name="Protected Path (2+ hrs daylight)"
-                      stroke="#059669"
+                      stroke="#34d399"
                       strokeWidth={2.5}
                       dot={{ r: 4 }}
                     />

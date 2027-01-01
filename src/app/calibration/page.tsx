@@ -301,7 +301,7 @@ export default function CalibrationFlywheelPage() {
             <div className="mt-4 h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <ScatterChart margin={{ top: 16, right: 24, left: 8, bottom: 18 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
                   <XAxis
                     type="number"
                     dataKey="actual"
@@ -309,13 +309,13 @@ export default function CalibrationFlywheelPage() {
                     domain={scatterDomain}
                     tickCount={7}
                     tickFormatter={(v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}`}
-                    tick={{ fontSize: 11, fill: "#64748b" }}
+                    tick={{ fontSize: 11, fill: "#94a3b8" }}
                     label={{
                       value: "Actual Optometrist SPH (D)",
                       position: "insideBottom",
                       offset: -10,
                       fontSize: 11,
-                      fill: "#64748b",
+                      fill: "#cbd5e1",
                     }}
                   />
                   <YAxis
@@ -325,13 +325,13 @@ export default function CalibrationFlywheelPage() {
                     domain={scatterDomain}
                     tickCount={7}
                     tickFormatter={(v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}`}
-                    tick={{ fontSize: 11, fill: "#64748b" }}
+                    tick={{ fontSize: 11, fill: "#94a3b8" }}
                     label={{
                       value: "OptiAI Predicted (D)",
                       angle: -90,
                       position: "insideLeft",
                       fontSize: 11,
-                      fill: "#64748b",
+                      fill: "#cbd5e1",
                     }}
                   />
                   <ReferenceLine
@@ -339,26 +339,26 @@ export default function CalibrationFlywheelPage() {
                       { x: scatterDomain[0], y: scatterDomain[0] },
                       { x: scatterDomain[1], y: scatterDomain[1] },
                     ]}
-                    stroke="#0f766e"
+                    stroke="#38bdf8"
                     strokeDasharray="5 4"
-                    strokeOpacity={0.75}
+                    strokeOpacity={0.85}
                   />
                   <Tooltip
-                    cursor={{ strokeDasharray: "3 3" }}
+                    cursor={{ strokeDasharray: "3 3", stroke: "rgba(255,255,255,0.2)" }}
                     content={({ active, payload }) => {
                       if (!active || !payload || payload.length === 0) return null;
                       const pt = payload[0]?.payload as (typeof chartPoints)[number] | undefined;
                       if (!pt) return null;
                       return (
-                        <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
+                        <div className="rounded-xl border border-white/15 bg-[#070C1B]/95 px-3 py-2 text-xs text-[#F8FAFC] shadow-xl">
                           <div className="font-mono">
                             Actual: <strong>{formatDiopter(pt.actual)}</strong>
                           </div>
-                          <div className="font-mono text-teal-700">
+                          <div className="font-mono text-[#38BDF8]">
                             {refitPreview ? "Refit" : "Baseline"}:{" "}
                             <strong>{formatDiopter(pt.predicted)}</strong>
                           </div>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] text-[#94A3B8]">
                             Δ = {Math.abs(pt.predicted - pt.actual).toFixed(2)} D
                           </div>
                         </div>
@@ -368,7 +368,7 @@ export default function CalibrationFlywheelPage() {
                   <Scatter
                     name={refitPreview ? "Refitted Model" : "Baseline Model"}
                     data={chartPoints}
-                    fill="#0f766e"
+                    fill="#E2C275"
                   />
                 </ScatterChart>
               </ResponsiveContainer>
@@ -453,7 +453,7 @@ export default function CalibrationFlywheelPage() {
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <ScatterChart margin={{ top: 18, right: 80, left: 8, bottom: 18 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
                   <XAxis
                     type="number"
                     dataKey="mean"
@@ -461,13 +461,13 @@ export default function CalibrationFlywheelPage() {
                     domain={["dataMin - 0.25", "dataMax + 0.25"]}
                     tickCount={5}
                     tickFormatter={(v: number) => `${v > 0 ? "+" : ""}${v.toFixed(2)}`}
-                    tick={{ fontSize: 11, fill: "#64748b" }}
+                    tick={{ fontSize: 11, fill: "#94a3b8" }}
                     label={{
                       value: "Mean of Predicted & Actual SPH (D)",
                       position: "insideBottom",
                       offset: -10,
                       fontSize: 11,
-                      fill: "#64748b",
+                      fill: "#cbd5e1",
                     }}
                   />
                   <YAxis
@@ -477,46 +477,46 @@ export default function CalibrationFlywheelPage() {
                     domain={baYDomain}
                     tickCount={5}
                     tickFormatter={(v: number) => `${v > 0 ? "+" : ""}${v.toFixed(2)}`}
-                    tick={{ fontSize: 11, fill: "#64748b" }}
+                    tick={{ fontSize: 11, fill: "#94a3b8" }}
                     label={{
                       value: "Predicted − Actual (D)",
                       angle: -90,
                       position: "insideLeft",
                       fontSize: 11,
-                      fill: "#64748b",
+                      fill: "#cbd5e1",
                     }}
                   />
                   <ReferenceLine
                     y={validationStats.meanBias}
-                    stroke="#0f766e"
+                    stroke="#38bdf8"
                     strokeWidth={1.8}
                     label={{
                       value: `Bias ${validationStats.meanBias.toFixed(2)}`,
                       position: "right",
                       fontSize: 10,
-                      fill: "#0f766e",
+                      fill: "#7dd3fc",
                     }}
                   />
                   <ReferenceLine
                     y={validationStats.loaUpper}
-                    stroke="#d97706"
+                    stroke="#e2c275"
                     strokeDasharray="4 4"
                     label={{
                       value: `+1.96SD`,
                       position: "right",
                       fontSize: 10,
-                      fill: "#b45309",
+                      fill: "#f3d796",
                     }}
                   />
                   <ReferenceLine
                     y={validationStats.loaLower}
-                    stroke="#d97706"
+                    stroke="#e2c275"
                     strokeDasharray="4 4"
                     label={{
                       value: `-1.96SD`,
                       position: "right",
                       fontSize: 10,
-                      fill: "#b45309",
+                      fill: "#f3d796",
                     }}
                   />
                   <Tooltip
@@ -527,9 +527,9 @@ export default function CalibrationFlywheelPage() {
                         | undefined;
                       if (!pt) return null;
                       return (
-                        <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
+                        <div className="rounded-xl border border-white/15 bg-[#070C1B]/95 px-3 py-2 text-xs text-[#F8FAFC] shadow-xl">
                           <div className="font-mono">Mean: {formatDiopter(pt.mean)}</div>
-                          <div className="font-mono text-teal-700">
+                          <div className="font-mono text-[#38BDF8]">
                             Diff: {pt.diff >= 0 ? "+" : ""}
                             {pt.diff.toFixed(2)} D
                           </div>
@@ -540,7 +540,7 @@ export default function CalibrationFlywheelPage() {
                   <Scatter
                     name="Bland-Altman"
                     data={validationStats.blandAltmanPoints}
-                    fill="#4338ca"
+                    fill="#818cf8"
                   />
                 </ScatterChart>
               </ResponsiveContainer>

@@ -7,60 +7,57 @@ interface SpatialBackdropProps {
 }
 
 /**
- * Ambient volumetric spatial backdrop:
- * - "cosmic": Deep obsidian/indigo orbital atmosphere for the Landing Hero.
- * - "clinical": Subtle alabaster/teal spatial depth wash for elevated dashboards.
+ * Astra Deep-Space Starfield & Smoked Obsidian Backdrop.
+ * Zero arcade clutter — subtle pinpoint stars, restrained sapphire/indigo/champagne
+ * radial depth, and generous editorial calm across every non-test surface.
  */
 export function SpatialBackdrop({
   variant = "clinical",
   children,
   className = "",
 }: SpatialBackdropProps) {
-  if (variant === "cosmic") {
-    return (
-      <div
-        className={`relative overflow-hidden bg-[#040714] text-white ${className}`}
-      >
-        {/* Layered nebula light cones */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -left-32 -top-40 h-[540px] w-[540px] rounded-full bg-cyan-500/18 blur-[120px]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-24 top-10 h-[520px] w-[520px] rounded-full bg-indigo-500/22 blur-[130px]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 left-1/3 h-[340px] w-[480px] rounded-full bg-teal-500/10 blur-[110px]"
-        />
-        {/* Crisp subtle optical coordinate grid */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.07]"
-          style={{
-            backgroundImage:
-              "linear-gradient(to right, rgba(148,163,184,0.4) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,0.4) 1px, transparent 1px)",
-            backgroundSize: "56px 56px",
-            maskImage:
-              "radial-gradient(ellipse 80% 70% at 50% 35%, black 30%, transparent 90%)",
-          }}
-        />
-        <div className="relative z-10">{children}</div>
-      </div>
-    );
-  }
+  const isHero = variant === "cosmic";
 
   return (
-    <div className={`relative min-h-screen bg-[#f4f7fb] ${className}`}>
+    <div
+      className={`astra-shell relative overflow-x-clip bg-[#03050C] text-[#F8FAFC] ${
+        isHero ? "" : "min-h-screen"
+      } ${className}`}
+    >
+      {/* Ambient radial deep-space nebulas */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+        className={`pointer-events-none ${isHero ? "absolute" : "fixed"} inset-0 z-0 overflow-hidden`}
       >
-        <div className="absolute -left-24 -top-24 h-[420px] w-[420px] rounded-full bg-teal-200/25 blur-[100px]" />
-        <div className="absolute -right-28 top-1/4 h-[440px] w-[440px] rounded-full bg-indigo-200/25 blur-[110px]" />
-        <div className="absolute bottom-0 left-1/3 h-[320px] w-[420px] rounded-full bg-cyan-200/20 blur-[100px]" />
+        <div className="absolute -left-40 -top-48 h-[620px] w-[620px] rounded-full bg-sky-500/[0.09] blur-[150px]" />
+        <div className="absolute -right-32 top-8 h-[560px] w-[560px] rounded-full bg-indigo-500/[0.11] blur-[160px]" />
+        <div className="absolute bottom-0 left-1/3 h-[380px] w-[560px] rounded-full bg-[#E2C275]/[0.045] blur-[150px]" />
+
+        {/* Fine pinpoint deep-space starfield (pure CSS radial dots — zero canvas overhead) */}
+        <div
+          className="astra-starfield absolute inset-0 opacity-60"
+          style={{
+            backgroundImage:
+              "radial-gradient(1px 1px at 14% 22%, rgba(248,250,252,0.75) 50%, transparent 100%), radial-gradient(1.2px 1.2px at 42% 11%, rgba(226,194,117,0.65) 50%, transparent 100%), radial-gradient(1px 1px at 78% 18%, rgba(56,189,248,0.65) 50%, transparent 100%), radial-gradient(1px 1px at 88% 64%, rgba(248,250,252,0.6) 50%, transparent 100%), radial-gradient(1.2px 1.2px at 26% 74%, rgba(129,140,248,0.6) 50%, transparent 100%), radial-gradient(1px 1px at 63% 84%, rgba(248,250,252,0.5) 50%, transparent 100%), radial-gradient(1px 1px at 9% 52%, rgba(248,250,252,0.45) 50%, transparent 100%), radial-gradient(1px 1px at 54% 46%, rgba(56,189,248,0.45) 50%, transparent 100%)",
+            backgroundSize: "340px 280px",
+          }}
+        />
+
+        {/* Hairline celestial coordinate grid */}
+        {isHero && (
+          <div
+            className="absolute inset-0 opacity-[0.045]"
+            style={{
+              backgroundImage:
+                "linear-gradient(to right, rgba(226,232,240,0.4) 1px, transparent 1px), linear-gradient(to bottom, rgba(226,232,240,0.4) 1px, transparent 1px)",
+              backgroundSize: "64px 64px",
+              maskImage:
+                "radial-gradient(ellipse 80% 70% at 50% 35%, black 20%, transparent 90%)",
+            }}
+          />
+        )}
       </div>
+
       <div className="relative z-10">{children}</div>
     </div>
   );

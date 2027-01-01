@@ -299,15 +299,17 @@ export function CardCalibrator({
         </div>
       )}
 
-      {/* Live Scaled Card Preview + Prominent Exact Pixel Readout on spatial glass stage (card itself stays strictly 0° flat!) */}
-      <div className="relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border border-indigo-200/70 bg-gradient-to-b from-slate-50 via-white to-teal-50/40 px-4 py-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_12px_36px_-22px_rgba(15,23,42,0.22)]">
+      {/* Live Scaled Card Preview + Prominent Exact Pixel Readout on Astra obsidian stage (card itself stays strictly 0° flat!) */}
+      <div className="relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border border-white/[0.12] bg-gradient-to-b from-[#050814] via-[#0B1228] to-[#050814] px-4 py-8 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_50px_-20px_rgba(0,0,0,0.85)]">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-16 h-40 w-80 rounded-full bg-cyan-300/20 blur-[60px]"
+          className="pointer-events-none absolute -top-16 h-40 w-80 rounded-full bg-[#38BDF8]/12 blur-[70px]"
         />
         <div
-          className={`relative z-10 flex flex-col items-center justify-center border bg-white shadow-[0_14px_34px_-16px_rgba(15,23,42,0.22)] transition-all duration-150 ${
-            justAdjusted ? "border-teal-600 ring-2 ring-teal-500/20" : "border-slate-900"
+          className={`relative z-10 flex flex-col items-center justify-center border-[1.5px] bg-[#070C1B]/90 shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_18px_40px_-14px_rgba(0,0,0,0.9)] transition-all duration-150 ${
+            justAdjusted
+              ? "border-[#E2C275] ring-2 ring-[#E2C275]/30"
+              : "border-[#F8FAFC]/80"
           }`}
           style={{
             width: `${previewWidthPx}px`,
@@ -315,34 +317,34 @@ export function CardCalibrator({
             borderRadius: "10px",
           }}
         >
-          <span className="pointer-events-none absolute -left-[2px] -top-[2px] h-5 w-5 rounded-tl-[10px] border-l-[3px] border-t-[3px] border-teal-600" />
-          <span className="pointer-events-none absolute -right-[2px] -top-[2px] h-5 w-5 rounded-tr-[10px] border-r-[3px] border-t-[3px] border-teal-600" />
-          <span className="pointer-events-none absolute -bottom-[2px] -left-[2px] h-5 w-5 rounded-bl-[10px] border-b-[3px] border-l-[3px] border-teal-600" />
-          <span className="pointer-events-none absolute -bottom-[2px] -right-[2px] h-5 w-5 rounded-br-[10px] border-b-[3px] border-r-[3px] border-teal-600" />
+          <span className="pointer-events-none absolute -left-[2px] -top-[2px] h-5 w-5 rounded-tl-[10px] border-l-[3px] border-t-[3px] border-[#E2C275]" />
+          <span className="pointer-events-none absolute -right-[2px] -top-[2px] h-5 w-5 rounded-tr-[10px] border-r-[3px] border-t-[3px] border-[#E2C275]" />
+          <span className="pointer-events-none absolute -bottom-[2px] -left-[2px] h-5 w-5 rounded-bl-[10px] border-b-[3px] border-l-[3px] border-[#E2C275]" />
+          <span className="pointer-events-none absolute -bottom-[2px] -right-[2px] h-5 w-5 rounded-br-[10px] border-b-[3px] border-r-[3px] border-[#E2C275]" />
 
-          <div className="flex w-full items-center justify-between px-3 text-[11px] font-medium text-teal-700">
+          <div className="flex w-full items-center justify-between px-3 text-[11px] font-medium text-[#E2C275]">
             <span>◀</span>
-            <span className="mx-2 h-px flex-1 bg-teal-200" />
+            <span className="mx-2 h-px flex-1 bg-[#E2C275]/35" />
             <div className="flex flex-col items-center px-2 text-center">
-              <span className="rounded-md bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-900 ring-1 ring-teal-200">
+              <span className="rounded-md border border-[#E2C275]/40 bg-[#E2C275]/12 px-2.5 py-0.5 text-xs font-semibold text-[#F8FAFC]">
                 {method === "card" ? "Hold card flush here" : `${diagonalInches}" Scaled Preview`}
               </span>
-              <span className="mt-1 font-mono text-[11px] font-semibold text-slate-700">
+              <span className="mt-1 font-mono text-[11px] font-semibold text-[#CBD5E1]">
                 {Math.round(activeBoxWidthPx)} px × {Math.round(activeBoxHeightPx)} px
               </span>
             </div>
-            <span className="mx-2 h-px flex-1 bg-teal-200" />
+            <span className="mx-2 h-px flex-1 bg-[#E2C275]/35" />
             <span>▶</span>
           </div>
         </div>
 
         {/* Exact Pixel Callout */}
-        <p className="mt-4 text-center font-mono text-xs font-semibold text-slate-800">
+        <p className="mt-4 text-center font-mono text-xs font-semibold text-[#E2E8F0]">
           {method === "screen-diagonal" && diagMetrics ? (
             <>
               On your {diagonalInches}&quot; display ({screenDims.w}×{screenDims.h} CSS), a
               standard ID card is exactly{" "}
-              <span className="text-teal-800">
+              <span className="text-[#E2C275]">
                 {Math.round(diagMetrics.equivalentCardWidthPx)} px ×{" "}
                 {Math.round(diagMetrics.equivalentCardHeightPx)} px
               </span>{" "}
@@ -351,7 +353,7 @@ export function CardCalibrator({
           ) : (
             <>
               Card Box:{" "}
-              <span className="text-teal-800">
+              <span className="text-[#E2C275]">
                 {Math.round(activeBoxWidthPx)} px × {Math.round(activeBoxHeightPx)} px
               </span>{" "}
               · {metrics.pixelsPerMm.toFixed(2)} px/mm

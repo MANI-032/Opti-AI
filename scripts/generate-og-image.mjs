@@ -131,34 +131,34 @@ function drawText(text, startX, startY, scale, colorA, colorB = colorA, gap = 1)
   }
 }
 
-// 1. Deep cosmic background with cyan/indigo nebula gradients + coordinate grid
+// 1. Astra deep-space obsidian background with restrained champagne/indigo/sapphire aura + coordinate grid
 for (let y = 0; y < H; y++) {
   for (let x = 0; x < W; x++) {
     const u = x / W;
     const v = y / H;
-    let r = mix(4, 15, v * 0.8 + u * 0.2);
-    let g = mix(7, 23, v * 0.65);
-    let b = mix(20, 48, u * 0.55 + v * 0.3);
+    let r = mix(3, 9, v * 0.7 + u * 0.25);
+    let g = mix(5, 13, v * 0.6);
+    let b = mix(12, 30, u * 0.5 + v * 0.35);
 
-    // Cyan nebula near right 3D iris
+    // Subtle champagne gold + sapphire aura near right astrolabe crystal
     const dEye = Math.hypot((x - 905) / 360, (y - 315) / 320);
     const nEye = Math.max(0, 1 - dEye);
-    r += nEye * nEye * 14;
-    g += nEye * nEye * 92;
-    b += nEye * nEye * 130;
+    r += nEye * nEye * 34;
+    g += nEye * nEye * 46;
+    b += nEye * nEye * 76;
 
-    // Indigo glow top-left
+    // Indigo nebula top-left
     const dTop = Math.hypot((x - 160) / 420, (y - 90) / 320);
     const nTop = Math.max(0, 1 - dTop);
-    r += nTop * nTop * 38;
-    g += nTop * nTop * 26;
-    b += nTop * nTop * 88;
+    r += nTop * nTop * 26;
+    g += nTop * nTop * 20;
+    b += nTop * nTop * 64;
 
     // Subtle coordinate grid lines
     if (x % 60 === 0 || y % 60 === 0) {
-      r += 7;
-      g += 12;
-      b += 18;
+      r += 5;
+      g += 7;
+      b += 11;
     }
 
     const i = (y * W + x) * 4;
@@ -169,13 +169,13 @@ for (let y = 0; y < H; y++) {
   }
 }
 
-// Subtle holographic border frame
-drawRect(22, 22, W - 44, 2, 56, 189, 248, 0.45);
-drawRect(22, H - 24, W - 44, 2, 129, 140, 248, 0.45);
-drawRect(22, 22, 2, H - 44, 56, 189, 248, 0.35);
-drawRect(W - 24, 22, 2, H - 44, 129, 140, 248, 0.35);
+// Restrained champagne titanium border frame
+drawRect(22, 22, W - 44, 2, 226, 194, 117, 0.42);
+drawRect(22, H - 24, W - 44, 2, 129, 140, 248, 0.35);
+drawRect(22, 22, 2, H - 44, 226, 194, 117, 0.3);
+drawRect(W - 24, 22, 2, H - 44, 56, 189, 248, 0.3);
 
-// 2. Right-side Cosmic Glowing Iris & Optical Convergence Rays
+// 2. Right-side Astra Optical Astrolabe Crystal & Titanium Orbital Rings
 const cx = 905;
 const cy = 315;
 for (let y = 80; y < 550; y++) {
@@ -185,52 +185,58 @@ for (let y = 80; y < 550; y++) {
     const dist = Math.hypot(dx, dy);
     const angle = Math.atan2(dy, dx);
 
-    // Outer orbital rings
-    if (Math.abs(dist - 196) < 1.4 || Math.abs(dist - 168) < 1.1) {
-      blendPx(x, y, 56, 189, 248, 0.38);
+    // Brushed titanium & silver astrolabe rings
+    if (Math.abs(dist - 196) < 1.5) {
+      blendPx(x, y, 226, 194, 117, 0.55);
+    }
+    if (Math.abs(dist - 168) < 1.1) {
+      blendPx(x, y, 203, 213, 225, 0.34);
+    }
+    if (dist > 186 && dist < 195 && Math.abs(((angle * 36) / Math.PI) % 1) < 0.08) {
+      blendPx(x, y, 226, 194, 117, 0.48);
     }
 
-    // Iris disc (radial fiber pattern)
+    // Crystal dispersive sphere & radial optics
     if (dist < 142 && dist > 48) {
       const t = (dist - 48) / 94;
       const fiber = 0.72 + 0.28 * Math.sin(angle * 34 + Math.sin(t * 9) * 1.4);
-      const ir = mix(20, 14, t) * fiber + (t < 0.28 ? 85 : 0);
-      const ig = mix(205, 62, t) * fiber + (t < 0.28 ? 60 : 0);
-      const ib = mix(232, 168, t) * fiber;
-      blendPx(x, y, ir, ig, ib, 0.92 * (1 - Math.max(0, (dist - 134) / 8)));
+      const ir = mix(32, 18, t) * fiber + (t < 0.24 ? 110 : 0);
+      const ig = mix(178, 48, t) * fiber + (t < 0.24 ? 95 : 0);
+      const ib = mix(228, 128, t) * fiber + (t < 0.24 ? 40 : 0);
+      blendPx(x, y, ir, ig, ib, 0.9 * (1 - Math.max(0, (dist - 134) / 8)));
     }
 
-    // Limbal glow ring
-    if (Math.abs(dist - 142) < 3.2) {
-      blendPx(x, y, 103, 232, 249, 0.85 * (1 - Math.abs(dist - 142) / 3.2));
+    // Champagne Fresnel limbal ring
+    if (Math.abs(dist - 142) < 3.4) {
+      blendPx(x, y, 226, 194, 117, 0.78 * (1 - Math.abs(dist - 142) / 3.4));
     }
 
-    // Deep obsidian pupil
+    // Obsidian optical core
     if (dist <= 48) {
-      blendPx(x, y, 5, 10, 24, 0.98);
+      blendPx(x, y, 4, 7, 18, 0.98);
     }
 
-    // Specular corneal glints
+    // Crisp studio specular glints
     const dGlint = Math.hypot(x - (cx - 28), y - (cy - 28));
     if (dGlint < 14) {
-      blendPx(x, y, 224, 248, 255, 0.85 * (1 - dGlint / 14));
+      blendPx(x, y, 255, 248, 232, 0.88 * (1 - dGlint / 14));
     }
     const dGlint2 = Math.hypot(x - (cx + 22), y - (cy + 18));
     if (dGlint2 < 7) {
-      blendPx(x, y, 103, 232, 249, 0.6 * (1 - dGlint2 / 7));
+      blendPx(x, y, 125, 211, 252, 0.58 * (1 - dGlint2 / 7));
     }
   }
 }
 
 // 3. Left-side Title, Subtitle & Feature Pill Badges
-drawText("OPTIAI", 82, 162, 15, [240, 253, 255], [103, 232, 249], 1.4);
-drawText("3D AI VISION SCREENING", 84, 300, 4.4, [56, 189, 248], [165, 180, 252], 1.2);
+drawText("OPTIAI", 82, 162, 15, [248, 250, 252], [226, 194, 117], 1.4);
+drawText("3D AI VISION SCREENING", 84, 300, 4.4, [226, 194, 117], [125, 211, 252], 1.2);
 drawText("PRECISION OPTICS · ON-DEVICE PRIVACY", 84, 355, 2.7, [148, 163, 184], [203, 213, 225], 1.2);
 
 // Accent pills
 const pills = [
-  { label: "BAYESIAN QUEST", x: 84, w: 232, c: [14, 165, 233] },
-  { label: "3D LAB", x: 332, w: 122, c: [16, 185, 129] },
+  { label: "BAYESIAN QUEST", x: 84, w: 232, c: [226, 194, 117] },
+  { label: "3D LAB", x: 332, w: 122, c: [56, 189, 248] },
   { label: "EN / TE", x: 470, w: 128, c: [129, 140, 248] },
 ];
 for (const p of pills) {

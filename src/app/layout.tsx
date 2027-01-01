@@ -1,9 +1,28 @@
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans_Devanagari, Noto_Sans_Telugu } from "next/font/google";
+import {
+  Inter,
+  Noto_Sans_Devanagari,
+  Noto_Sans_Telugu,
+  Space_Grotesk,
+} from "next/font/google";
 import { PwaRegistrar } from "@/components/PwaRegistrar";
 import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
 import { SpatialProvider } from "@/lib/three/SpatialProvider";
 import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const spaceGrotesk = Space_Grotesk({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-space-grotesk",
+  display: "swap",
+});
 
 const notoSansTelugu = Noto_Sans_Telugu({
   subsets: ["telugu", "latin"],
@@ -74,7 +93,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0B132B",
+  themeColor: "#03050C",
 };
 
 const JSON_LD = {
@@ -99,8 +118,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${notoSansTelugu.variable} ${notoSansDevanagari.variable}`}>
-      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
+    <html
+      lang="en"
+      className={`${inter.variable} ${spaceGrotesk.variable} ${notoSansTelugu.variable} ${notoSansDevanagari.variable}`}
+    >
+      <body className="min-h-screen bg-[#03050C] text-[#F8FAFC] antialiased selection:bg-[#E2C275]/25 selection:text-[#F8FAFC]">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }}

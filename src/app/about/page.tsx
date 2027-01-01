@@ -54,15 +54,15 @@ const SCIENCE_PILLARS = [
 
 export default function AboutSciencePage() {
   return (
-    <div className="min-h-screen bg-[#f4f7fb]">
-      {/* Cosmic Header Hero */}
-      <SpatialBackdrop variant="cosmic" className="px-4 py-10 sm:px-6 sm:py-14">
+    <SpatialBackdrop variant="clinical" className="min-h-screen">
+      {/* Astra Obsidian Science Hero */}
+      <div className="border-b border-white/[0.08] px-4 py-10 sm:px-6 sm:py-14">
         <div className="mx-auto max-w-6xl space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
               href="/"
               prefetch={false}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-300 hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E2C275] hover:underline"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Back to OptiAI
@@ -71,16 +71,16 @@ export default function AboutSciencePage() {
           </div>
 
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-cyan-200">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#E2C275]/35 bg-[#E2C275]/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-[#F3D796]">
               Clinical Science · Privacy · B2B Partners
             </div>
-            <h1 className="mt-4 text-3xl font-bold tracking-tight text-white sm:text-5xl">
+            <h1 className="font-display mt-4 text-3xl font-bold tracking-tight text-[#F8FAFC] sm:text-5xl">
               Built on real ophthalmic physics,{" "}
-              <span className="bg-gradient-to-r from-cyan-300 to-indigo-300 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-[#F8FAFC] via-[#E2C275] to-[#38BDF8] bg-clip-text text-transparent">
                 zero toy shortcuts.
               </span>
             </h1>
-            <p className="mt-3 text-sm leading-relaxed text-slate-300 sm:text-base">
+            <p className="mt-3 text-sm leading-relaxed text-[#94A3B8] sm:text-base">
               OptiAI unites clinical psychophysics, client-side computer vision, and
               interactive 3D WebGL optics to make rigorous eye screening accessible across
               homes, optical stores, schools, and tele-optometry clinics — in English,
@@ -91,24 +91,24 @@ export default function AboutSciencePage() {
           {/* Live Platform Stats Strip */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              ["113", "Automated Optical Tests"],
+              ["115", "Automated Optical Tests"],
               ["15", "Live Production Routes"],
               ["3", "Languages (EN · TE · HI)"],
               ["0", "Server Video Uploads"],
             ].map(([num, label]) => (
               <div
                 key={label}
-                className="rounded-2xl border border-white/15 bg-white/[0.05] p-4 backdrop-blur-md"
+                className="rounded-2xl border border-white/[0.11] bg-[rgba(11,17,36,0.62)] p-4 backdrop-blur-xl"
               >
-                <div className="font-mono text-2xl font-bold text-cyan-300 sm:text-3xl">
+                <div className="font-mono text-2xl font-bold text-[#E2C275] sm:text-3xl">
                   {num}
                 </div>
-                <div className="mt-0.5 text-xs text-slate-300">{label}</div>
+                <div className="mt-0.5 text-xs text-[#94A3B8]">{label}</div>
               </div>
             ))}
           </div>
         </div>
-      </SpatialBackdrop>
+      </div>
 
       <main className="mx-auto max-w-6xl space-y-12 px-4 py-12 sm:px-6">
         {/* 6 Engineering Pillars */}
@@ -254,7 +254,7 @@ export default function AboutSciencePage() {
             </div>
             <a
               href="mailto:partners@optiai-vision.org?subject=OptiAI%20Pilot%20%26%20Partner%20Inquiry&body=Hello%20OptiAI%20Team%2C%0A%0AWe%20are%20interested%20in%20piloting%20OptiAI%20for%20(Optical%20Store%20%2F%20School%20Camp%20%2F%20Eye%20Clinic).%0A"
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 px-5 py-3 text-xs font-semibold text-white shadow-lg hover:brightness-110"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#E2C275]/55 bg-gradient-to-r from-[#F8FAFC] via-[#F1E8D0] to-[#E2C275] px-5 py-3 text-xs font-semibold text-[#050814] shadow-lg hover:brightness-105"
             >
               <Mail className="h-4 w-4" />
               Request Pilot / Partner Inquiry
@@ -268,6 +268,6 @@ export default function AboutSciencePage() {
           Confirm final lens power with a licensed optometrist or ophthalmologist.
         </p>
       </main>
-    </div>
+    </SpatialBackdrop>
   );
 }
