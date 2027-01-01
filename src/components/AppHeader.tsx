@@ -43,12 +43,12 @@ export function AppHeader({
 
   return (
     <header
-      className={`no-print sticky top-0 z-30 px-3 pt-2.5 sm:px-6 sm:pt-3 ${
+      className={`no-print sticky top-0 z-30 px-2 pt-2 sm:px-6 sm:pt-3 ${
         isDark ? "bg-transparent" : "bg-transparent"
       }`}
     >
       <div
-        className={`mx-auto flex max-w-6xl items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 backdrop-blur-xl transition-colors sm:px-4 ${
+        className={`mx-auto flex max-w-6xl items-center justify-between gap-1.5 rounded-2xl border px-2.5 py-2 backdrop-blur-xl transition-colors sm:gap-2 sm:px-4 sm:py-2.5 ${
           isDark
             ? "border-white/15 bg-[#060b1e]/75 text-white shadow-[0_14px_40px_-16px_rgba(6,182,212,0.35)]"
             : "border-slate-200/85 bg-white/85 text-slate-900 shadow-[0_10px_30px_-16px_rgba(15,23,42,0.16)]"
@@ -57,21 +57,21 @@ export function AppHeader({
         <button
           type="button"
           onClick={onGoHome}
-          className="group flex items-center gap-2.5 rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          className="group flex shrink-0 items-center gap-1.5 rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:gap-2.5"
         >
           <span
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-sm transition ${
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-sm transition sm:h-9 sm:w-9 ${
               isDark
                 ? "bg-gradient-to-br from-cyan-500 to-indigo-600 shadow-cyan-500/30 group-hover:brightness-110"
                 : "bg-gradient-to-br from-teal-600 to-teal-800 group-hover:brightness-110"
             }`}
           >
-            <Eye className="h-5 w-5" />
+            <Eye className="h-4 w-4 sm:h-5 sm:w-5" />
           </span>
           <div>
             <div className="flex items-center gap-2">
               <span
-                className={`text-base font-semibold tracking-tight ${
+                className={`text-sm font-semibold tracking-tight sm:text-base ${
                   isDark ? "text-white" : "text-slate-900"
                 }`}
               >
@@ -97,7 +97,7 @@ export function AppHeader({
           </div>
         </button>
 
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <div
             className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium 2xl:inline-flex ${
               isDark
@@ -120,7 +120,7 @@ export function AppHeader({
             }
             aria-label={ecoMode ? "Switch to 3D mode" : "Switch to Eco mode"}
             aria-pressed={is3DEnabled}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition ${
+            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-1.5 py-1.5 text-[11px] font-semibold transition sm:px-2 ${
               isDark
                 ? !ecoMode && is3DEnabled
                   ? "border-cyan-400/45 bg-cyan-500/20 text-cyan-100 hover:bg-cyan-500/30"
@@ -220,7 +220,7 @@ export function AppHeader({
           <button
             type="button"
             onClick={onOpenHistory}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:px-3 ${
+            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:gap-1.5 sm:px-3 ${
               isDark
                 ? "border-white/15 bg-white/5 text-slate-200 hover:bg-white/10"
                 : "border-slate-200 bg-white text-slate-700 shadow-xs hover:border-slate-300 hover:bg-slate-50"
@@ -247,7 +247,7 @@ export function AppHeader({
             <button
               type="button"
               onClick={onOpenAuth}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold shadow-xs transition sm:px-3 ${
+              className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-semibold shadow-xs transition sm:gap-1.5 sm:px-3 ${
                 userEmail
                   ? isDark
                     ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-100 hover:bg-emerald-500/25"

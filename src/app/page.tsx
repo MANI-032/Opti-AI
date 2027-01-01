@@ -559,7 +559,7 @@ export default function HomePage() {
                     <span className="text-white/25">·</span>
                     <span>100% On-Device</span>
                     <span className="text-white/25">·</span>
-                    <span>EN / తెలుగు</span>
+                    <span>EN / తెలుగు / हिंदी</span>
                   </div>
 
                   <div className="mt-7 flex min-h-[54px] flex-wrap items-center gap-3">

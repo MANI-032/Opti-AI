@@ -190,7 +190,17 @@ export default function TryOnStudioPage() {
                       className="h-3 w-3 rounded-full ring-1 ring-black/20"
                       style={{ backgroundColor: c.hex }}
                     />
-                    <span>{c.label.split(" ")[0]}</span>
+                    <span>
+                      {c.id === "obsidian"
+                        ? "Black"
+                        : c.id === "gold"
+                          ? "Gold"
+                          : c.id === "tortoise"
+                            ? "Tortoise"
+                            : c.id === "titanium"
+                              ? "Silver"
+                              : "Indigo"}
+                    </span>
                   </button>
                 ))}
               </div>
