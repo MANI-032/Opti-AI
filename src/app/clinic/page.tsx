@@ -13,6 +13,11 @@ import {
   Trash2,
   UserCheck,
 } from "lucide-react";
+import {
+  loadCampaignRecords,
+  loadCampaigns,
+  saveCampaignRecords,
+} from "@/features/campaigns/campaignAnalytics";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { SpatialBackdrop } from "@/components/spatial/SpatialBackdrop";
 import { SpatialCard } from "@/components/spatial/SpatialCard";
@@ -96,6 +101,8 @@ export default function ClinicKioskPage() {
   const [redFlags, setRedFlags] = useState<RedFlagSymptoms>(EMPTY_RED_FLAGS);
   const [step, setStep] = useState<KioskStep>("queue");
   const [distanceCm, setDistanceCm] = useState(100);
+  const [activeCampaignId, setActiveCampaignId] = useState("");
+  const campaigns = isClient ? loadCampaigns() : [];
 
   const [pendingAcuity, setPendingAcuity] = useState<CompletedSessionData | null>(null);
   const [pendingPd, setPendingPd] = useState<PdMeasurementResult | null>(null);
@@ -251,6 +258,24 @@ export default function ClinicKioskPage() {
     };
 
     persistQueue([record, ...queue]);
+    if (activeCampaignId) {
+      const prevCampRecords = loadCampaignRecords();
+      saveCampaignRecords([
+        {
+          id: record.id,
+          campaignId: activeCampaignId,
+          tokenName: record.tokenName,
+          age: record.age,
+          screenedAt: record.screenedAt,
+          triageLevel: record.triage.level,
+          odSph: estRight.sphDiopter,
+          osSph: estLeft.sphDiopter,
+          hasAstigmatism: false,
+          hasColorFlag: Boolean(colorRes && colorRes.score < colorRes.totalPlates - 1),
+        },
+        ...prevCampRecords,
+      ]);
+    }
     setPatientName("");
     setPatientPhone("");
     setRedFlags(EMPTY_RED_FLAGS);
@@ -383,7 +408,11 @@ export default function ClinicKioskPage() {
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:underline"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              {lang === "te" ? "OptiAI కు తిరిగి వెళ్లండి" : "Back to OptiAI"}
+              {lang === "hi"
+                ? "OptiAI पर वापस जाएँ"
+                : lang === "te"
+                  ? "OptiAI కు తిరిగి వెళ్లండి"
+                  : "Back to OptiAI"}
             </Link>
             <div className="mt-2 flex flex-wrap items-center gap-2.5">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-700 text-white shadow-sm">
@@ -401,18 +430,39 @@ export default function ClinicKioskPage() {
                 </h1>
                 <p className="text-xs text-slate-500">
                   {clinicBrand.trim()
-                    ? "Powered by OptiAI · Rapid ISO 8596 Crowded Screening & Triage"
-                    : "B2B Walk-In Queue · Traffic-Light Triage · 1-Click A4 PDF & Batch CSV"}
+                    ? lang === "hi"
+                      ? "OptiAI द्वारा संचालित · त्वरित ISO 8596 स्क्रीनिंग एवं ट्राइएज"
+                      : lang === "te"
+                        ? "OptiAI ఆధారిత · వేగవంతమైన ISO 8596 స్క్రీనింగ్ & ట్రయేజ్"
+                        : "Powered by OptiAI · Rapid ISO 8596 Crowded Screening & Triage"
+                    : lang === "hi"
+                      ? "B2B वॉक-इन सूची · ट्रैफ़िक-लाइट ट्राइएज · A4 PDF और CSV"
+                      : lang === "te"
+                        ? "B2B వాక్-ఇన్ జాబితా · ట్రాఫిక్-లైట్ ట్రయేజ్ · A4 PDF & CSV"
+                        : "B2B Walk-In Queue · Traffic-Light Triage · 1-Click A4 PDF & Batch CSV"}
                 </p>
               </div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/campaigns"
+              prefetch={false}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              {lang === "hi" ? "अभियान" : lang === "te" ? "క్యాంపెయిన్లు" : "Campaigns"}
+            </Link>
             <LanguageToggle variant="light" />
             <input
               type="text"
-              placeholder="Partner Store / Clinic Name"
+              placeholder={
+                lang === "hi"
+                  ? "स्टोर / क्लिनिक का नाम"
+                  : lang === "te"
+                    ? "స్టోర్ / క్లినిక్ పేరు"
+                    : "Partner Store / Clinic Name"
+              }
               value={clinicBrand}
               onChange={(e) => saveBrand(e.target.value)}
               aria-label="Custom clinic or optical store branding name"
@@ -526,6 +576,23 @@ export default function ClinicKioskPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-700">
+            {campaigns.length > 0 && (
+              <label className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-indigo-900">
+                <span>{lang === "hi" ? "अभियान:" : lang === "te" ? "క్యాంపెయిన్:" : "Campaign:"}</span>
+                <select
+                  value={activeCampaignId}
+                  onChange={(e) => setActiveCampaignId(e.target.value)}
+                  className="bg-transparent font-semibold focus:outline-none"
+                >
+                  <option value="">—</option>
+                  {campaigns.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
               <span>{lang === "hi" ? "दूरी:" : lang === "te" ? "దూరం:" : "Distance:"}</span>
               <select

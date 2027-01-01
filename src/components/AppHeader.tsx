@@ -220,6 +220,7 @@ export function AppHeader({
           <button
             type="button"
             onClick={onOpenHistory}
+            aria-label={t.header.history}
             className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:gap-1.5 sm:px-3 ${
               isDark
                 ? "border-white/15 bg-white/5 text-slate-200 hover:bg-white/10"
@@ -247,7 +248,8 @@ export function AppHeader({
             <button
               type="button"
               onClick={onOpenAuth}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-semibold shadow-xs transition sm:gap-1.5 sm:px-3 ${
+              aria-label={userEmail ? t.header.synced : t.header.signIn}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-semibold shadow-xs transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:gap-1.5 sm:px-3 ${
                 userEmail
                   ? isDark
                     ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-100 hover:bg-emerald-500/25"

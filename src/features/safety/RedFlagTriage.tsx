@@ -29,29 +29,43 @@ export function hasAnyRedFlag(flags: RedFlagSymptoms): boolean {
 
 export function listActiveRedFlagLabels(
   flags: RedFlagSymptoms,
-  lang: "en" | "te" = "en"
+  lang: "en" | "te" | "hi" = "en"
 ): string[] {
   const out: string[] = [];
   if (flags.suddenVisionLoss) {
-    out.push(lang === "te" ? "ఆకస్మిక చూపు కోల్పోవడం" : "Sudden vision loss");
+    out.push(
+      lang === "hi"
+        ? "अचानक दृष्टि हानि"
+        : lang === "te"
+          ? "ఆకస్మిక చూపు కోల్పోవడం"
+          : "Sudden vision loss"
+    );
   }
   if (flags.flashesOrFloaters) {
     out.push(
-      lang === "te"
-        ? "కొత్త మెరుపులు / నల్ల చుక్కలు"
-        : "New flashes or floaters"
+      lang === "hi"
+        ? "नई चमक या काले धब्बे (फ़्लोटर्स)"
+        : lang === "te"
+          ? "కొత్త మెరుపులు / నల్ల చుక్కలు"
+          : "New flashes or floaters"
     );
   }
   if (flags.severePainOrRedness) {
     out.push(
-      lang === "te"
-        ? "తీవ్రమైన కంటి నొప్పి / ఎరుపు"
-        : "Severe eye pain or redness"
+      lang === "hi"
+        ? "गंभीर नेत्र दर्द / लालिमा"
+        : lang === "te"
+          ? "తీవ్రమైన కంటి నొప్పి / ఎరుపు"
+          : "Severe eye pain or redness"
     );
   }
   if (flags.suddenDoubleVision) {
     out.push(
-      lang === "te" ? "ఆకస్మికంగా రెండుగా కనిపించడం" : "Sudden double vision"
+      lang === "hi"
+        ? "अचानक दोहरा दिखाई देना"
+        : lang === "te"
+          ? "ఆకస్మికంగా రెండుగా కనిపించడం"
+          : "Sudden double vision"
     );
   }
   return out;
@@ -72,26 +86,30 @@ export function RedFlagTriage({
   const [expanded, setExpanded] = useState(defaultExpanded || hasAnyRedFlag(flags));
   const flagged = hasAnyRedFlag(flags);
 
-  const items: Array<{ key: keyof RedFlagSymptoms; en: string; te: string }> = [
+  const items: Array<{ key: keyof RedFlagSymptoms; en: string; te: string; hi: string }> = [
     {
       key: "suddenVisionLoss",
       en: "Sudden vision loss in one or both eyes",
       te: "ఒక కన్ను లేదా రెండు కళ్ళలో ఆకస్మికంగా చూపు తగ్గడం",
+      hi: "एक या दोनों आँखों में अचानक दिखाई देना बंद या कम होना",
     },
     {
       key: "flashesOrFloaters",
       en: "New flashes of light or sudden floaters",
       te: "కొత్త మెరుపులు లేదా నల్ల చుక్కలు తేలుతున్నట్లు కనిపించడం",
+      hi: "रोशनी की नई चमक या अचानक काले धब्बे (फ़्लोटर्स) दिखना",
     },
     {
       key: "severePainOrRedness",
       en: "Severe eye pain, injury, or deep redness",
       te: "తీవ్రమైన కంటి నొప్పి, గాయం లేదా ఎక్కువ ఎరుపు",
+      hi: "आँख में गंभीर दर्द, चोट या गहरी लालिमा",
     },
     {
       key: "suddenDoubleVision",
       en: "Sudden double vision (diplopia)",
       te: "వస్తువులు ఆకస్మికంగా రెండుగా కనిపించడం",
+      hi: "अचानक हर वस्तु दोहरी दिखाई देना (डिप्लोपिया)",
     },
   ];
 
@@ -124,18 +142,24 @@ export function RedFlagTriage({
                 flagged ? "text-rose-900" : "text-slate-800"
               }`}
             >
-              {lang === "te"
-                ? "10-సెకన్ల కంటి భద్రతా తనిఖీ (SaMD Red-Flag Triage)"
-                : "10-Second Eye Safety Check (Clinical Red-Flag Triage)"}
+              {lang === "hi"
+                ? "10-सेकंड नेत्र सुरक्षा जाँच (क्लिनिकल रेड-फ़्लैग ट्राइएज)"
+                : lang === "te"
+                  ? "10-సెకన్ల కంటి భద్రతా తనిఖీ (SaMD Red-Flag Triage)"
+                  : "10-Second Eye Safety Check (Clinical Red-Flag Triage)"}
             </div>
             <div className="text-[11px] text-slate-500">
               {flagged
-                ? lang === "te"
-                  ? "అత్యవసర లక్షణాలు గుర్తించబడ్డాయి — కింద సూచన చూడండి"
-                  : "Urgent symptom flagged — review referral guidance below"
-                : lang === "te"
-                  ? "ఆకస్మిక సమస్యలు ఏవైనా ఉంటే ఎంచుకోండి (లేకపోతే ముందుకు వెళ్లండి)"
-                  : "Check only if you have any sudden urgent symptoms"}
+                ? lang === "hi"
+                  ? "तत्काल लक्षण चिह्नित — नीचे दिया निर्देश देखें"
+                  : lang === "te"
+                    ? "అత్యవసర లక్షణాలు గుర్తించబడ్డాయి — కింద సూచన చూడండి"
+                    : "Urgent symptom flagged — review referral guidance below"
+                : lang === "hi"
+                  ? "केवल अचानक गंभीर लक्षण होने पर ही चुनें"
+                  : lang === "te"
+                    ? "ఆకస్మిక సమస్యలు ఏవైనా ఉంటే ఎంచుకోండి (లేకపోతే ముందుకు వెళ్లండి)"
+                    : "Check only if you have any sudden urgent symptoms"}
             </div>
           </div>
         </div>
@@ -166,7 +190,7 @@ export function RedFlagTriage({
                     onChange={() => toggle(item.key)}
                     className="h-4 w-4 shrink-0 rounded accent-rose-600"
                   />
-                  <span>{lang === "te" ? item.te : item.en}</span>
+                  <span>{lang === "hi" ? item.hi : lang === "te" ? item.te : item.en}</span>
                 </label>
               );
             })}
@@ -180,13 +204,17 @@ export function RedFlagTriage({
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
               <p>
                 <strong className="font-bold">
-                  {lang === "te"
-                    ? "అత్యవసర కంటి వైద్యుని సలహా (Urgent Referral): "
-                    : "Urgent Eye Care Referral: "}
+                  {lang === "hi"
+                    ? "तत्काल नेत्र चिकित्सक रेफरल: "
+                    : lang === "te"
+                      ? "అత్యవసర కంటి వైద్యుని సలహా (Urgent Referral): "
+                      : "Urgent Eye Care Referral: "}
                 </strong>
-                {lang === "te"
-                  ? "ఈ లక్షణాలకు ఆన్‌లైన్ స్క్రీనింగ్ సరిపోదు. దయచేసి వెంటనే సమీపంలోని కంటి వైద్యుని (Ophthalmologist) లేదా ఆసుపత్రిలో తనిఖీ చేయించుకోండి."
-                  : "An online vision screening cannot evaluate sudden or painful eye symptoms. Please seek immediate in-person care from an ophthalmologist or emergency eye clinic."}
+                {lang === "hi"
+                  ? "ऑनलाइन स्क्रीनिंग अचानक या दर्दनाक लक्षणों का मूल्यांकन नहीं कर सकती। कृपया तुरंत किसी नेत्र विशेषज्ञ (Ophthalmologist) से जाँच कराएँ।"
+                  : lang === "te"
+                    ? "ఈ లక్షణాలకు ఆన్‌లైన్ స్క్రీనింగ్ సరిపోదు. దయచేసి వెంటనే సమీపంలోని కంటి వైద్యుని (Ophthalmologist) లేదా ఆసుపత్రిలో తనిఖీ చేయించుకోండి."
+                    : "An online vision screening cannot evaluate sudden or painful eye symptoms. Please seek immediate in-person care from an ophthalmologist or emergency eye clinic."}
               </p>
             </div>
           )}

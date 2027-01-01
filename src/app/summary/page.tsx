@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Eye,
   ShieldCheck,
+  Stethoscope,
 } from "lucide-react";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { SpatialBackdrop } from "@/components/spatial/SpatialBackdrop";
@@ -81,6 +82,17 @@ function SummaryContent() {
             </div>
             <div className="font-mono text-xl font-bold text-teal-900">{payload.rel}%</div>
           </span>
+        </div>
+
+        <div className="mt-3">
+          <Link
+            href={`/doctor?d=${encodeURIComponent(encoded ?? "")}`}
+            prefetch={false}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+          >
+            <Stethoscope className="h-3.5 w-3.5" />
+            Open in Optometrist Review Mode
+          </Link>
         </div>
 
         {/* OD / OS Table */}

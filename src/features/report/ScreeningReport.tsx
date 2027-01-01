@@ -46,6 +46,7 @@ import {
   buildSummaryPayloadFromSession,
   buildSummaryShareUrl,
 } from "@/lib/report/shareCodec";
+import { AskOptiAiDrawer } from "./AskOptiAiDrawer";
 import { VisionSimulator } from "./VisionSimulator";
 import { EyeSummaryCard } from "./EyeSummaryCard";
 import { LongitudinalChart } from "./LongitudinalChart";
@@ -586,6 +587,26 @@ export function ScreeningReport({
           rightSphD={estRight.sphDiopter}
           astigmatismAxisDeg={astigmatismResult?.estimatedAxisDeg ?? null}
           hasAstigmatism={Boolean(astigmatismResult?.hasFlag)}
+        />
+
+        {/* On-Device Trilingual "Ask OptiAI" Result Explainer */}
+        <AskOptiAiDrawer
+          context={{
+            odSph: estRight.sphDiopter,
+            osSph: estLeft.sphDiopter,
+            odAcuity: odSnellen.metric,
+            osAcuity: osSnellen.metric,
+            asymmetryLogMar: assessment.asymmetryLogMar,
+            contrastCategory: contrastResult?.category ?? null,
+            astigmatismLabel: astigmatismResult
+              ? astigmatismResult.hasFlag
+                ? `Flagged (${astigmatismResult.estimatedAxisDeg ?? "—"}°)`
+                : "Even"
+              : null,
+            amslerStatus: session.amslerResult?.status ?? null,
+            colorCategory: session.colorVisionResult?.category ?? null,
+            reliabilityPct: reliability.overallScore,
+          }}
         />
 
         {/* Interactive Live Vision Simulator */}

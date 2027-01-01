@@ -21,7 +21,9 @@ import {
   Shield,
   Smartphone,
   Sparkles,
+  Stethoscope,
   SunMedium,
+  Users,
   X,
 } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
@@ -768,6 +770,22 @@ export default function HomePage() {
                   >
                     <HeartPulse className="h-3.5 w-3.5 text-teal-700" />
                     Eye Coach
+                  </Link>
+                  <Link
+                    href="/campaigns"
+                    prefetch={false}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50"
+                  >
+                    <Users className="h-3.5 w-3.5 text-teal-700" />
+                    Campaigns
+                  </Link>
+                  <Link
+                    href="/doctor"
+                    prefetch={false}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50"
+                  >
+                    <Stethoscope className="h-3.5 w-3.5 text-slate-700" />
+                    Doctor Portal
                   </Link>
                   <Link
                     href="/calibration"
