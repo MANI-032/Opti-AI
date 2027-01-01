@@ -1002,7 +1002,7 @@ function PrescriptionEyeCard({
 
         {/* Hero Power Readout */}
         <div className="mt-4 flex flex-wrap items-baseline gap-3">
-          <span className="font-mono text-5xl font-extrabold tracking-tight text-slate-950">
+          <span className="font-mono text-5xl font-extrabold tracking-tight text-slate-900">
             {estimate.formattedSph}
           </span>
           {estimate.formattedAdd && (
