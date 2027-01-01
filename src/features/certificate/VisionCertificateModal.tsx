@@ -18,6 +18,7 @@ import {
   exportCertificatePngBlob,
   type CertificateRenderData,
 } from "./renderCertificateToPng";
+import { HolographicCard3D } from "./HolographicCard3D";
 import { SpaceVisionCard } from "./SpaceVisionCard";
 
 interface VisionCertificateModalProps {
@@ -153,7 +154,9 @@ export function VisionCertificateModal({
         {/* Content Split: Preview Left, Controls Right */}
         <div className="mt-5 grid items-center gap-6 lg:grid-cols-12">
           <div className="flex justify-center lg:col-span-7">
-            <SpaceVisionCard data={fullData} format={format} />
+            <HolographicCard3D>
+              <SpaceVisionCard data={fullData} format={format} />
+            </HolographicCard3D>
           </div>
 
           <div className="space-y-4 lg:col-span-5">

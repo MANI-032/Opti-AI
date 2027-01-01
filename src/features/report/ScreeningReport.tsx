@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import {
   AlertTriangle,
   BookOpen,
@@ -42,6 +43,11 @@ import { EyeSummaryCard } from "./EyeSummaryCard";
 import { LongitudinalChart } from "./LongitudinalChart";
 import { PsychometricChart } from "./PsychometricChart";
 import type { StoredSession } from "./types";
+
+const EyeOptics3DLab = dynamic(
+  () => import("./EyeOptics3DLab").then((m) => m.EyeOptics3DLab),
+  { ssr: false }
+);
 
 interface ScreeningReportProps {
   session: StoredSession;
@@ -565,6 +571,14 @@ export function ScreeningReport({
             )}
           </div>
         )}
+
+        {/* Interactive Personalized 3D Eye Refraction Lab */}
+        <EyeOptics3DLab
+          leftSphD={estLeft.sphDiopter}
+          rightSphD={estRight.sphDiopter}
+          astigmatismAxisDeg={astigmatismResult?.estimatedAxisDeg ?? null}
+          hasAstigmatism={Boolean(astigmatismResult?.hasFlag)}
+        />
 
         {/* Interactive Live Vision Simulator */}
         <div className="no-print">

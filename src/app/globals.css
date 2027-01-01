@@ -89,3 +89,30 @@ input:focus-visible {
 .cosmic-modal-enter {
   animation: cosmicModalEnter 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+@keyframes holoBorderShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.holo-border-glow {
+  background-size: 260% 260%;
+  animation: holoBorderShift 7s ease-in-out infinite;
+}
+
+html[data-spatial="eco"] .holo-border-glow {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holo-border-glow {
+    animation: none;
+  }
+}

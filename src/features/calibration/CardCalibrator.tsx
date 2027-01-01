@@ -299,11 +299,15 @@ export function CardCalibrator({
         </div>
       )}
 
-      {/* Live Scaled Card Preview + Prominent Exact Pixel Readout */}
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50/90 px-4 py-6">
+      {/* Live Scaled Card Preview + Prominent Exact Pixel Readout on spatial glass stage (card itself stays strictly 0° flat!) */}
+      <div className="relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border border-indigo-200/70 bg-gradient-to-b from-slate-50 via-white to-teal-50/40 px-4 py-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_12px_36px_-22px_rgba(15,23,42,0.22)]">
         <div
-          className={`relative flex flex-col items-center justify-center border bg-white transition-all duration-150 ${
-            justAdjusted ? "border-teal-600" : "border-slate-900"
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-16 h-40 w-80 rounded-full bg-cyan-300/20 blur-[60px]"
+        />
+        <div
+          className={`relative z-10 flex flex-col items-center justify-center border bg-white shadow-[0_14px_34px_-16px_rgba(15,23,42,0.22)] transition-all duration-150 ${
+            justAdjusted ? "border-teal-600 ring-2 ring-teal-500/20" : "border-slate-900"
           }`}
           style={{
             width: `${previewWidthPx}px`,

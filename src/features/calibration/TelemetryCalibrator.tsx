@@ -38,6 +38,7 @@ import {
   type TelemetryMode,
   type VisionTelemetryState,
 } from "./types";
+import { DistanceCorridor3D } from "./DistanceCorridor3D";
 
 interface TelemetryCalibratorProps {
   screenCalibration: ScreenCalibration;
@@ -225,6 +226,18 @@ export function TelemetryCalibrator({
           Everything runs privately on your device — no video is ever sent or saved.
         </p>
       </div>
+
+      {/* 3D Depth Corridor Distance Gauge */}
+      <DistanceCorridor3D
+        targetDistanceCm={targetDistanceCm}
+        liveDistanceCm={
+          telemetryMode === "manual-fallback"
+            ? manualDistanceCm
+            : telemetry.distanceCm
+        }
+        recommendedCm={recommendedCm}
+        sweetSpotUpperCm={sweetSpotUpperCm}
+      />
 
       {/* Mode Switcher */}
       <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-slate-100/80 p-1">

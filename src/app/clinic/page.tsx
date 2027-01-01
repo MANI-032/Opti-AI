@@ -14,6 +14,8 @@ import {
   UserCheck,
 } from "lucide-react";
 import { LanguageToggle } from "@/components/LanguageToggle";
+import { SpatialBackdrop } from "@/components/spatial/SpatialBackdrop";
+import { SpatialCard } from "@/components/spatial/SpatialCard";
 import { AmslerGridTest } from "@/features/amsler/AmslerGridTest";
 import type { AmslerResult } from "@/features/amsler/amslerTypes";
 import { ColorVisionTest } from "@/features/color-vision/ColorVisionTest";
@@ -370,7 +372,7 @@ export default function ClinicKioskPage() {
   const redCount = queue.filter((q) => q.triage.level === "RED").length;
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-6 sm:px-6">
+    <SpatialBackdrop variant="clinical" className="px-4 py-6 sm:px-6">
       <div className="mx-auto max-w-6xl space-y-6">
         {/* Branded Header */}
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -419,22 +421,22 @@ export default function ClinicKioskPage() {
 
         {/* Summary Triage Counts */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4">
+          <SpatialCard className="p-4" maxTiltDeg={4}>
             <div className="text-[11px] font-medium text-slate-500">Screened Today</div>
             <div className="mt-1 font-mono text-2xl font-bold text-slate-900">{queue.length}</div>
-          </div>
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+          </SpatialCard>
+          <SpatialCard className="border-emerald-200/90 bg-emerald-50/75 p-4" maxTiltDeg={4}>
             <div className="text-[11px] font-semibold text-emerald-800">GREEN — Normal</div>
             <div className="mt-1 font-mono text-2xl font-bold text-emerald-900">{greenCount}</div>
-          </div>
-          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+          </SpatialCard>
+          <SpatialCard className="border-amber-200/90 bg-amber-50/75 p-4" maxTiltDeg={4}>
             <div className="text-[11px] font-semibold text-amber-800">AMBER — Optometrist</div>
             <div className="mt-1 font-mono text-2xl font-bold text-amber-900">{amberCount}</div>
-          </div>
-          <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4">
+          </SpatialCard>
+          <SpatialCard className="border-rose-200/90 bg-rose-50/75 p-4" maxTiltDeg={4}>
             <div className="text-[11px] font-semibold text-rose-800">RED — Urgent Refer</div>
             <div className="mt-1 font-mono text-2xl font-bold text-rose-900">{redCount}</div>
-          </div>
+          </SpatialCard>
         </div>
 
         {/* Fast Walk-In Intake Form */}
@@ -644,6 +646,6 @@ export default function ClinicKioskPage() {
           )}
         </div>
       </div>
-    </div>
+    </SpatialBackdrop>
   );
 }

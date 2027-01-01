@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Noto_Sans_Telugu } from "next/font/google";
 import { PwaRegistrar } from "@/components/PwaRegistrar";
 import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
+import { SpatialProvider } from "@/lib/three/SpatialProvider";
 import "./globals.css";
 
 const notoSansTelugu = Noto_Sans_Telugu({
@@ -49,7 +50,9 @@ export default function RootLayout({
     <html lang="en" className={notoSansTelugu.variable}>
       <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
         <PwaRegistrar />
-        <LanguageProvider>{children}</LanguageProvider>
+        <SpatialProvider>
+          <LanguageProvider>{children}</LanguageProvider>
+        </SpatialProvider>
       </body>
     </html>
   );

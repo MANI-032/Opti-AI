@@ -26,10 +26,10 @@ export function SpaceVisionCard({ data, format }: SpaceVisionCardProps) {
 
   return (
     <div
-      className={`mx-auto overflow-hidden rounded-2xl shadow-[0_20px_60px_-12px_rgba(34,211,238,0.35)] ring-1 ring-white/15 transition-all duration-300 ${
+      className={`mx-auto overflow-hidden rounded-[18px] transition-all duration-300 ${
         format === "story"
-          ? "aspect-[9/16] max-h-[58vh] w-auto"
-          : "aspect-square w-full max-w-[440px]"
+          ? "aspect-[9/16] max-h-[56vh] w-auto"
+          : "aspect-square w-full max-w-[420px]"
       }`}
     >
       <canvas

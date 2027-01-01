@@ -21,6 +21,8 @@ import {
   YAxis,
 } from "recharts";
 import { useAuth } from "@/features/auth/useAuth";
+import { SpatialBackdrop } from "@/components/spatial/SpatialBackdrop";
+import { SpatialCard } from "@/components/spatial/SpatialCard";
 import {
   DEFAULT_CALIBRATION_WEIGHTS,
   refitDefocusModel,
@@ -136,7 +138,7 @@ export default function CalibrationFlywheelPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6">
+    <SpatialBackdrop variant="clinical" className="px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-5xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -520,7 +522,7 @@ export default function CalibrationFlywheelPage() {
           </div>
         )}
       </div>
-    </div>
+    </SpatialBackdrop>
   );
 }
 
@@ -536,7 +538,7 @@ function MetricCard({
   tone?: "neutral" | "good";
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+    <SpatialCard className="p-4" maxTiltDeg={4}>
       <div className="text-[11px] font-medium text-slate-500">{label}</div>
       <div
         className={`mt-1 font-mono text-2xl font-bold ${
@@ -546,6 +548,6 @@ function MetricCard({
         {value}
       </div>
       <div className="mt-0.5 text-[11px] text-slate-400">{sub}</div>
-    </div>
+    </SpatialCard>
   );
 }

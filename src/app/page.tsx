@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import dynamic from "next/dynamic";
+import { motion } from "framer-motion";
 import {
   ArrowRight,
   CheckCircle2,
@@ -17,6 +19,16 @@ import {
 import { AppHeader } from "@/components/AppHeader";
 import { DisclaimerBanner } from "@/components/DisclaimerBanner";
 import { IosInstallBanner } from "@/components/InstallPwaButton";
+import { SpatialBackdrop } from "@/components/spatial/SpatialBackdrop";
+import { SpatialButton } from "@/components/spatial/SpatialButton";
+import { SpatialCard } from "@/components/spatial/SpatialCard";
+import type { HeroOpticalMode } from "@/features/hero3d/OpticalEyeHero3D";
+
+const OpticalEyeHero3D = dynamic(
+  () =>
+    import("@/features/hero3d/OpticalEyeHero3D").then((m) => m.OpticalEyeHero3D),
+  { ssr: false }
+);
 import { AuthModal } from "@/features/auth/AuthModal";
 import { useAuth } from "@/features/auth/useAuth";
 import { AmslerGridTest } from "@/features/amsler/AmslerGridTest";
@@ -115,6 +127,7 @@ export default function HomePage() {
   const [pendingPd, setPendingPd] = useState<PdMeasurementResult | null>(null);
   const [pendingAmsler, setPendingAmsler] = useState<AmslerResult | null>(null);
   const [showHowItWorks, setShowHowItWorks] = useState(false);
+  const [heroMode, setHeroMode] = useState<HeroOpticalMode>("emmetropia");
 
   const history = sessionState ?? (isClient ? loadSessions() : []);
 
@@ -409,9 +422,18 @@ export default function HomePage() {
     view === "color";
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      {!isFullscreenFlow && (
+    <div
+      className={
+        view === "landing"
+          ? "min-h-screen bg-[#f4f7fb]"
+          : isFullscreenFlow
+            ? "min-h-screen bg-white"
+            : "min-h-screen bg-[#f4f7fb]"
+      }
+    >
+      {!isFullscreenFlow && view !== "landing" && (
         <AppHeader
+          variant="light"
           historyCount={history.length}
           userEmail={auth.user?.email ?? null}
           onGoHome={() => setView("landing")}
@@ -421,142 +443,210 @@ export default function HomePage() {
       )}
 
       {view === "landing" && (
-        <main className="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
-          <div className="mx-auto max-w-2xl text-center">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
-              <Lock className="h-3 w-3" />
-              <span>{t.landing.privacyBadge}</span>
-            </div>
+        <>
+          {/* ============ COSMIC 3D OPTICAL EYE HERO ============ */}
+          <SpatialBackdrop variant="cosmic" className="pb-14 sm:pb-20">
+            <AppHeader
+              variant="dark"
+              historyCount={history.length}
+              userEmail={auth.user?.email ?? null}
+              onGoHome={() => setView("landing")}
+              onOpenHistory={handleOpenHistory}
+              onOpenAuth={() => setShowAuthModal(true)}
+            />
 
-            <h1 className="mt-6 text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">
-              {t.landing.headlineStart}{" "}
-              <span className="text-teal-700">{t.landing.headlineAccent}</span>
-            </h1>
+            <section className="mx-auto max-w-6xl px-4 pt-10 sm:px-6 sm:pt-14">
+              <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-8">
+                {/* Left Column: Headline, Trust Metrics, Spatial CTA */}
+                <motion.div
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                  className="lg:col-span-5"
+                >
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-3 py-1 text-xs font-medium text-emerald-200 backdrop-blur-md">
+                    <Lock className="h-3 w-3" />
+                    <span>{t.landing.privacyBadge}</span>
+                  </div>
 
-            <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-slate-600">
-              {t.landing.subtitle}
-            </p>
+                  <h1 className="mt-5 text-4xl font-bold tracking-tight text-white sm:text-5xl lg:leading-[1.08]">
+                    {t.landing.headlineStart}{" "}
+                    <span className="bg-gradient-to-r from-cyan-300 via-teal-200 to-indigo-300 bg-clip-text text-transparent">
+                      {t.landing.headlineAccent}
+                    </span>
+                  </h1>
 
-            <div className="mt-8 flex min-h-[52px] flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => setView("calibration")}
-                className="inline-flex items-center gap-2 rounded-2xl bg-teal-700 px-7 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+                  <p className="mt-4 max-w-lg text-sm leading-relaxed text-slate-300 sm:text-base">
+                    {t.landing.subtitle}
+                  </p>
+
+                  {/* Live Clinical Trust Strip */}
+                  <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[11px] font-medium text-cyan-200/85">
+                    <span>ISO 8596</span>
+                    <span className="text-white/25">·</span>
+                    <span>Bayesian QUEST</span>
+                    <span className="text-white/25">·</span>
+                    <span>100% On-Device</span>
+                    <span className="text-white/25">·</span>
+                    <span>EN / తెలుగు</span>
+                  </div>
+
+                  <div className="mt-7 flex min-h-[54px] flex-wrap items-center gap-3">
+                    <SpatialButton
+                      variant="cosmic"
+                      onClick={() => setView("calibration")}
+                      className="px-7 py-3.5"
+                    >
+                      <span>{t.landing.startCta}</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </SpatialButton>
+
+                    {history.length > 0 && (
+                      <SpatialButton
+                        variant="glass"
+                        onClick={handleOpenHistory}
+                        className="px-5 py-3.5"
+                      >
+                        <span>{t.landing.viewLatest}</span>
+                      </SpatialButton>
+                    )}
+                  </div>
+
+                  <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-400">
+                    <span className="inline-flex items-center gap-1.5">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                      {t.landing.bulletCard}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                      {t.landing.bulletNoAccount}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                      {t.landing.bulletSteps}
+                    </span>
+                  </div>
+
+                  <div className="mt-3">
+                    <IosInstallBanner />
+                  </div>
+                </motion.div>
+
+                {/* Right Column: Live GLSL 3D Optical Eye Hero + Mode Pills */}
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={{
+                    duration: 0.78,
+                    delay: 0.1,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  className="lg:col-span-7"
+                >
+                  <OpticalEyeHero3D mode={heroMode} onChangeMode={setHeroMode} />
+                </motion.div>
+              </div>
+            </section>
+          </SpatialBackdrop>
+
+          {/* ============ 3D SPATIAL BENTO GRID & DETAILS ============ */}
+          <SpatialBackdrop variant="clinical">
+            <main className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.55 }}
+                className="grid gap-4 sm:grid-cols-3"
               >
-                <span>{t.landing.startCta}</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
+                <StepCard num="1" title={t.landing.step1Title} desc={t.landing.step1Desc} />
+                <StepCard num="2" title={t.landing.step2Title} desc={t.landing.step2Desc} />
+                <StepCard num="3" title={t.landing.step3Title} desc={t.landing.step3Desc} />
+              </motion.div>
 
-              {history.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.55, delay: 0.08 }}
+                className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+              >
+                <MiniPill
+                  icon={<Mic className="h-4 w-4 text-teal-700" />}
+                  label={t.landing.pillVoiceTitle}
+                  desc={t.landing.pillVoiceDesc}
+                />
+                <MiniPill
+                  icon={<Smartphone className="h-4 w-4 text-teal-700" />}
+                  label={t.landing.pillRemoteTitle}
+                  desc={t.landing.pillRemoteDesc}
+                />
+                <MiniPill
+                  icon={<SunMedium className="h-4 w-4 text-teal-700" />}
+                  label={t.landing.pillContrastTitle}
+                  desc={t.landing.pillContrastDesc}
+                />
+                <MiniPill
+                  icon={<Compass className="h-4 w-4 text-teal-700" />}
+                  label={t.landing.pillAstigTitle}
+                  desc={t.landing.pillAstigDesc}
+                />
+              </motion.div>
+
+              <SpatialCard className="mt-8" disableTilt>
                 <button
                   type="button"
-                  onClick={handleOpenHistory}
-                  className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50"
+                  onClick={() => setShowHowItWorks((v) => !v)}
+                  className="flex w-full items-center justify-between px-5 py-3.5 text-xs font-semibold text-slate-700 hover:text-slate-900"
                 >
-                  <span>{t.landing.viewLatest}</span>
+                  <span>{t.landing.howItWorks}</span>
+                  {showHowItWorks ? (
+                    <ChevronUp className="h-4 w-4" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" />
+                  )}
                 </button>
+                {showHowItWorks && (
+                  <div className="grid gap-4 border-t border-slate-100 px-5 py-4 text-xs leading-relaxed text-slate-600 sm:grid-cols-3">
+                    <div>
+                      <strong className="font-semibold text-slate-800">Nyquist-Safe Optics</strong>
+                      <p className="mt-1">
+                        5-arcminute Tumbling E &amp; Landolt C optotypes enforce ≥1.5
+                        physical device pixels per stroke with HiDPI canvas snapping at
+                        small sizes so bars never blur into dots.
+                      </p>
+                    </div>
+                    <div>
+                      <strong className="font-semibold text-slate-800">Bayesian QUEST + Defocus Model</strong>
+                      <p className="mt-1">
+                        Adaptive 4-AFC LogMAR thresholds map via published Blendowske (2015) /
+                        Smith (1991) curves into 0.25 D steps, refined by Red–Green Duochrome
+                        and 40 cm Near Vision checks.
+                      </p>
+                    </div>
+                    <div>
+                      <strong className="font-semibold text-slate-800">Local Computer Vision</strong>
+                      <p className="mt-1">
+                        Self-hosted MediaPipe iris tracking runs in WebAssembly/WebGL for live
+                        distance, PD, lighting, and anti-squint guardrails with zero video uploads.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </SpatialCard>
+
+              {history.length > 0 && (
+                <div className="mt-8">
+                  <LongitudinalChart sessions={history} />
+                </div>
               )}
-            </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-slate-500">
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                {t.landing.bulletCard}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                {t.landing.bulletNoAccount}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                {t.landing.bulletSteps}
-              </span>
-            </div>
-
-            <IosInstallBanner />
-          </div>
-
-          <div className="mt-14 grid gap-4 sm:grid-cols-3">
-            <StepCard num="1" title={t.landing.step1Title} desc={t.landing.step1Desc} />
-            <StepCard num="2" title={t.landing.step2Title} desc={t.landing.step2Desc} />
-            <StepCard num="3" title={t.landing.step3Title} desc={t.landing.step3Desc} />
-          </div>
-
-          <div className="mt-8 grid gap-3 sm:grid-cols-4">
-            <MiniPill
-              icon={<Mic className="h-4 w-4 text-teal-700" />}
-              label={t.landing.pillVoiceTitle}
-              desc={t.landing.pillVoiceDesc}
-            />
-            <MiniPill
-              icon={<Smartphone className="h-4 w-4 text-teal-700" />}
-              label={t.landing.pillRemoteTitle}
-              desc={t.landing.pillRemoteDesc}
-            />
-            <MiniPill
-              icon={<SunMedium className="h-4 w-4 text-teal-700" />}
-              label={t.landing.pillContrastTitle}
-              desc={t.landing.pillContrastDesc}
-            />
-            <MiniPill
-              icon={<Compass className="h-4 w-4 text-teal-700" />}
-              label={t.landing.pillAstigTitle}
-              desc={t.landing.pillAstigDesc}
-            />
-          </div>
-
-          <div className="mt-8 rounded-2xl border border-slate-200 bg-white">
-            <button
-              type="button"
-              onClick={() => setShowHowItWorks((v) => !v)}
-              className="flex w-full items-center justify-between px-5 py-3.5 text-xs font-semibold text-slate-700 hover:text-slate-900"
-            >
-              <span>{t.landing.howItWorks}</span>
-              {showHowItWorks ? (
-                <ChevronUp className="h-4 w-4" />
-              ) : (
-                <ChevronDown className="h-4 w-4" />
-              )}
-            </button>
-            {showHowItWorks && (
-              <div className="grid gap-4 border-t border-slate-100 px-5 py-4 text-xs leading-relaxed text-slate-600 sm:grid-cols-3">
-                <div>
-                  <strong className="font-semibold text-slate-800">Nyquist-Safe Optics</strong>
-                  <p className="mt-1">
-                    5-arcminute Tumbling E optotypes enforce ≥1.5 physical device pixels
-                    per stroke with HiDPI canvas snapping at small sizes so bars never blur
-                    into dots.
-                  </p>
-                </div>
-                <div>
-                  <strong className="font-semibold text-slate-800">Bayesian QUEST + Defocus Model</strong>
-                  <p className="mt-1">
-                    Adaptive 4-AFC LogMAR thresholds map via published Blendowske (2015) /
-                    Smith (1991) curves into 0.25 D steps, refined by Red–Green Duochrome
-                    and 40 cm Near Vision checks.
-                  </p>
-                </div>
-                <div>
-                  <strong className="font-semibold text-slate-800">Local Computer Vision</strong>
-                  <p className="mt-1">
-                    Self-hosted MediaPipe iris tracking runs in WebAssembly/WebGL for live
-                    distance, lighting, and anti-squint guardrails with zero video uploads.
-                  </p>
-                </div>
+              <div className="mt-8">
+                <DisclaimerBanner />
               </div>
-            )}
-          </div>
-
-          {history.length > 0 && (
-            <div className="mt-8">
-              <LongitudinalChart sessions={history} />
-            </div>
-          )}
-
-          <div className="mt-8">
-            <DisclaimerBanner />
-          </div>
-        </main>
+            </main>
+          </SpatialBackdrop>
+        </>
       )}
 
       {view === "calibration" && (
@@ -750,13 +840,13 @@ function StepCard({
   desc: string;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-      <div className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-white">
+    <SpatialCard className="p-5">
+      <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-cyan-600 text-xs font-bold text-white shadow-sm shadow-teal-600/25">
         {num}
       </div>
       <h2 className="mt-3 text-sm font-semibold text-slate-900">{title}</h2>
       <p className="mt-1 text-xs leading-relaxed text-slate-600">{desc}</p>
-    </div>
+    </SpatialCard>
   );
 }
 
@@ -770,12 +860,16 @@ function MiniPill({
   desc: string;
 }) {
   return (
-    <div className="flex items-start gap-2.5 rounded-xl border border-slate-200/80 bg-white px-3.5 py-3">
-      <span className="mt-0.5 shrink-0">{icon}</span>
-      <div>
-        <div className="text-xs font-semibold text-slate-900">{label}</div>
-        <div className="text-[11px] text-slate-500">{desc}</div>
+    <SpatialCard className="px-4 py-3.5" maxTiltDeg={4.5}>
+      <div className="flex items-start gap-2.5">
+        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-50 ring-1 ring-teal-200/70">
+          {icon}
+        </span>
+        <div>
+          <div className="text-xs font-semibold text-slate-900">{label}</div>
+          <div className="text-[11px] text-slate-500">{desc}</div>
+        </div>
       </div>
-    </div>
+    </SpatialCard>
   );
 }
