@@ -12,6 +12,7 @@ import {
   reduceVoiceEnd,
   reduceVoiceError,
   reduceVoiceStartSuccess,
+  reduceVoiceTranscriptReceived,
   type VoiceRetryState,
   type VoiceStatus,
 } from "./voiceStateMachine";
@@ -284,6 +285,10 @@ export function useVoiceControl({
       for (let i = event.resultIndex; i < results.length; i++) {
         const res = results[i];
         if (!res) continue;
+
+        if ((res[0]?.transcript ?? "").trim().length > 0) {
+          applyRetryState(reduceVoiceTranscriptReceived(retryStateRef.current));
+        }
 
         let matchedCmd: VoiceCommand = null;
         for (let altIdx = 0; altIdx < res.length; altIdx++) {

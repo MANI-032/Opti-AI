@@ -9,6 +9,7 @@ import {
   reduceVoiceEnd,
   reduceVoiceError,
   reduceVoiceStartSuccess,
+  reduceVoiceTranscriptReceived,
 } from "./voiceStateMachine";
 
 describe("voice retry & error state machine", () => {
@@ -95,17 +96,49 @@ describe("voice retry & error state machine", () => {
     expect(e3.state.errorMessage).toBe(VOICE_MESSAGES.unsupportedEngine);
   });
 
-  it("resets counters on successful onstart and restarts smoothly after valid Android Chrome onend", () => {
+  it("does NOT loop when Chromium fires onstart before failing with network errors", () => {
+    let state = createVoiceRetryState();
+
+    // Attempt 1: fake onstart -> network error (retry 1)
+    state = reduceVoiceStartSuccess(state);
+    const e1 = reduceVoiceError(state, "network");
+    expect(e1.shouldRetry).toBe(true);
+    expect(e1.state.networkRetries).toBe(1);
+    state = e1.state;
+
+    // Attempt 2: fake onstart must NOT reset networkRetries!
+    state = reduceVoiceStartSuccess(state);
+    expect(state.networkRetries).toBe(1);
+    const e2 = reduceVoiceError(state, "network");
+    expect(e2.shouldRetry).toBe(true);
+    expect(e2.state.networkRetries).toBe(2);
+    state = e2.state;
+
+    // Attempt 3: fake onstart -> 3rd network error stops permanently!
+    state = reduceVoiceStartSuccess(state);
+    expect(state.networkRetries).toBe(2);
+    const e3 = reduceVoiceError(state, "network");
+    expect(e3.shouldRetry).toBe(false);
+    expect(e3.state.fatalStop).toBe(true);
+    expect(e3.state.status).toBe("unsupported-engine");
+    expect(e3.state.errorMessage).toBe(VOICE_MESSAGES.unsupportedEngine);
+  });
+
+  it("resets networkRetries once a real transcript is received and restarts smoothly after valid Android Chrome onend", () => {
     let state = createVoiceRetryState();
     state = reduceVoiceError(state, "network").state;
     expect(state.networkRetries).toBe(1);
     expect(state.consecutiveFailures).toBe(1);
 
-    // onstart succeeds!
+    // onstart succeeds (resets consecutiveFailures, keeps networkRetries until real audio result)
     state = reduceVoiceStartSuccess(state);
     expect(state.status).toBe("listening");
     expect(state.hasStarted).toBe(true);
     expect(state.consecutiveFailures).toBe(0);
+    expect(state.networkRetries).toBe(1);
+
+    // Real transcript arrives -> clears networkRetries & reconnecting message
+    state = reduceVoiceTranscriptReceived(state);
     expect(state.networkRetries).toBe(0);
     expect(state.errorMessage).toBeNull();
 

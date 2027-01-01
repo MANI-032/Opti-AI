@@ -50,14 +50,28 @@ export function createVoiceRetryState(): VoiceRetryState {
 export function reduceVoiceStartSuccess(
   state: VoiceRetryState
 ): VoiceRetryState {
+  // Preserve `networkRetries` across `onstart` because headless/embedded Chromium
+  // emits `onstart` before failing ~2s later with `onerror('network')`.
+  // `networkRetries` resets only when a real transcript arrives or user clicks Retry.
   return {
     ...state,
     hasStarted: true,
     consecutiveFailures: 0,
-    networkRetries: 0,
     status: "listening",
-    errorMessage: null,
+    errorMessage: state.networkRetries > 0 ? state.errorMessage : null,
     fatalStop: false,
+  };
+}
+
+export function reduceVoiceTranscriptReceived(
+  state: VoiceRetryState
+): VoiceRetryState {
+  if (state.networkRetries === 0 && state.errorMessage === null) return state;
+  return {
+    ...state,
+    networkRetries: 0,
+    consecutiveFailures: 0,
+    errorMessage: null,
   };
 }
 
