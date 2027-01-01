@@ -53,6 +53,28 @@ h2,
   color-scheme: dark;
 }
 
+.astra-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(226, 194, 117, 0.35) transparent;
+}
+
+.astra-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.astra-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.astra-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(226, 194, 117, 0.3);
+  border-radius: 9999px;
+}
+
+.astra-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(226, 194, 117, 0.52);
+}
+
 @media screen {
   /* Light backgrounds inside obsidian shell -> smoked frosted glass */
   .astra-shell .bg-white:not(.clinical-light-room):not(.clinical-light-room *):not(.keep-light):not(.keep-light *),

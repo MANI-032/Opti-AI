@@ -344,7 +344,7 @@ export function CommandPalette() {
           </button>
         </div>
 
-        <div className="max-h-[55vh] overflow-y-auto p-2">
+        <div className="astra-scrollbar max-h-[55vh] overflow-y-auto p-2">
           {filtered.length === 0 ? (
             <div className="px-4 py-10 text-center text-xs text-[#94A3B8]">
               No matching studios or actions for &ldquo;{query}&rdquo;.

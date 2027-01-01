@@ -1,24 +1,30 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Camera, CameraOff, Moon, ShieldCheck, Sun } from "lucide-react";
 import {
   evaluateWorkspaceEnvironment,
   sampleFrameLighting,
 } from "@/lib/optics/environmentScore";
 
+const emptySubscribe = () => () => {};
+
 /**
  * Live Ambient Workspace Glare & Circadian Blue-Light Eye-Safety Scanner.
  * 100% client-side BT.709 analysis with instant manual-slider fallback when camera is off.
  */
 export function EnvironmentScanner() {
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
   const [camActive, setCamActive] = useState(false);
   const [camNote, setCamNote] = useState<string | null>(null);
   const [meanLuma, setMeanLuma] = useState(128);
   const [glareRatio, setGlareRatio] = useState(0.02);
-  const [hourOfDay, setHourOfDay] = useState<number>(() =>
-    typeof window !== "undefined" ? new Date().getHours() : 14
-  );
+  const [hourOverride, setHourOverride] = useState<number | null>(null);
+  const hourOfDay = hourOverride ?? (isClient ? new Date().getHours() : 14);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -206,7 +212,7 @@ export function EnvironmentScanner() {
               min={0}
               max={23}
               value={hourOfDay}
-              onChange={(e) => setHourOfDay(Number(e.target.value))}
+              onChange={(e) => setHourOverride(Number(e.target.value))}
               aria-label="Local hour of day for circadian blue-light check"
               className="cal-slider mt-1.5 w-full"
             />
