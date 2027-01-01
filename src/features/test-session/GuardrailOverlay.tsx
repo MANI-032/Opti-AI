@@ -9,6 +9,7 @@ interface GuardrailOverlayProps {
   targetDistanceCm: number;
   minAllowedCm: number;
   maxAllowedCm: number;
+  customTitle?: string;
 }
 
 export function GuardrailOverlay({
@@ -17,6 +18,7 @@ export function GuardrailOverlay({
   targetDistanceCm,
   minAllowedCm,
   maxAllowedCm,
+  customTitle,
 }: GuardrailOverlayProps) {
   if (!reason) return null;
 
@@ -30,11 +32,11 @@ export function GuardrailOverlay({
 
   if (reason === "too-close") {
     icon = <MoveHorizontal className="h-7 w-7 text-amber-600" />;
-    title = `Step back ${Math.max(1, deltaCm)} cm`;
+    title = customTitle ?? `Step back ${Math.max(1, deltaCm)} cm`;
     instruction = `Live distance is ${liveDistanceCm !== null ? Math.round(liveDistanceCm) : "--"} cm. Stay between ${Math.round(minAllowedCm)}–${Math.round(maxAllowedCm)} cm so optotype angular size stays exact.`;
   } else if (reason === "too-far") {
     icon = <MoveHorizontal className="h-7 w-7 text-amber-600" />;
-    title = `Move closer ${Math.max(1, Math.abs(deltaCm))} cm`;
+    title = customTitle ?? `Move closer ${Math.max(1, Math.abs(deltaCm))} cm`;
     instruction = `Live distance is ${liveDistanceCm !== null ? Math.round(liveDistanceCm) : "--"} cm. Stay between ${Math.round(minAllowedCm)}–${Math.round(maxAllowedCm)} cm so optotype angular size stays exact.`;
   } else if (reason === "squinting") {
     icon = <Eye className="h-7 w-7 text-rose-600" />;

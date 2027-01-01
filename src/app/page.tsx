@@ -493,12 +493,14 @@ export default function HomePage() {
     view === "duochrome" ||
     view === "near" ||
     view === "contrast" ||
-    view === "astigmatism";
+    view === "astigmatism" ||
+    view === "amsler" ||
+    view === "color";
 
   const persistentWebcamEnabled =
     isDistanceGuardedStage && calibration?.telemetryMode === "webcam";
 
-  // Single persistent MediaPipe stream across OS -> OD -> Duochrome -> Near -> Contrast -> Astigmatism
+  // Single persistent MediaPipe stream across OS -> OD -> Duochrome -> Near -> Contrast -> Astigmatism -> Amsler -> Color
   const { videoRef: persistentVideoRef, telemetry: persistentTelemetryState } =
     useVisionTelemetry({
       enabled: persistentWebcamEnabled,
@@ -618,6 +620,9 @@ export default function HomePage() {
 
         {view === "amsler" && pendingAcuity && (
           <AmslerGridTest
+            remoteSessionId={calibration?.remoteSessionId ?? null}
+            telemetry={persistentWebcamEnabled ? persistentTelemetryState : null}
+            webcamEnabled={persistentWebcamEnabled}
             onComplete={(res) => {
               setPendingAmsler(res);
               advanceAfter("amsler", { amsler: res });
@@ -631,6 +636,9 @@ export default function HomePage() {
 
         {view === "color" && pendingAcuity && (
           <ColorVisionTest
+            remoteSessionId={calibration?.remoteSessionId ?? null}
+            telemetry={persistentWebcamEnabled ? persistentTelemetryState : null}
+            webcamEnabled={persistentWebcamEnabled}
             onComplete={(res) => advanceAfter("color", { color: res })}
             onSkipStage={() => advanceAfter("color", { color: null })}
           />
@@ -776,7 +784,7 @@ export default function HomePage() {
 
                   {/* Refined Monospace Clinical Trust Strip */}
                   <div className="mt-6 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-mono text-[11px] font-medium text-[#CBD5E1]">
-                    <span>135 Optical Tests</span>
+                    <span>137 Optical Tests</span>
                     <span className="text-white/25">·</span>
                     <span>Bayesian QUEST</span>
                     <span className="text-white/25">·</span>

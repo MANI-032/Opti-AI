@@ -64,6 +64,28 @@ describe("multi-stage remote protocol & sync", () => {
       ctaLabel: "Start Right Eye (OD)",
     });
     expect(intermission?.ctaLabel).toBe("Start Right Eye (OD)");
+
+    const colorState = sanitizeRemoteStageState({
+      stage: "color",
+      title: "Color Vision Check",
+      instruction: "Pick the number shown (~60 cm).",
+      guardrailPaused: true,
+      guardrailCue: "Move back 18 cm",
+    });
+    expect(colorState?.stage).toBe("color");
+    expect(colorState?.guardrailPaused).toBe(true);
+    expect(colorState?.guardrailCue).toBe("Move back 18 cm");
+
+    const amslerState = sanitizeRemoteStageState({
+      stage: "amsler",
+      title: "Amsler Grid · Left Eye (1/2)",
+      instruction: "Complete on main screen (~35 cm).",
+      guardrailPaused: true,
+      guardrailCue: "Move closer to 35 cm",
+    });
+    expect(amslerState?.stage).toBe("amsler");
+    expect(amslerState?.guardrailCue).toBe("Move closer to 35 cm");
+
     expect(sanitizeRemoteStageState({ stage: "invalid" })).toBeNull();
   });
 

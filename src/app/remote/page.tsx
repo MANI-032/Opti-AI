@@ -232,6 +232,8 @@ function RemoteControllerInner() {
   const voiceAllowed =
     Boolean(sessionId) &&
     stageState.stage !== "waiting" &&
+    stageState.stage !== "amsler" &&
+    stageState.stage !== "color" &&
     stageState.stage !== "complete";
 
   // Vibrate gently once when host reports a live guardrail pause
@@ -272,7 +274,10 @@ function RemoteControllerInner() {
   // Stage-aware mobile Voice Mode (EN + Telugu + Hindi + W/M/E/3, Start, Red/Green/Equal, All Sharp)
   const voice = useVoiceControl({
     canListen: voiceAllowed,
-    stage: stageState.stage,
+    stage:
+      stageState.stage === "amsler" || stageState.stage === "color"
+        ? "waiting"
+        : stageState.stage,
     lang,
     trialKey: `${stageState.stage}:${stageState.progress ?? ""}`,
     isGuideSpeakingRef: voiceGuide.isSpeakingRef,
@@ -795,6 +800,19 @@ function RemoteControllerInner() {
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>
+          </div>
+        )}
+
+        {(stageState.stage === "amsler" || stageState.stage === "color") && (
+          <div className="w-full max-w-xs space-y-3 rounded-3xl border border-slate-700 bg-slate-900/90 p-6 text-center shadow-xl">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-500/15 text-teal-300 ring-1 ring-teal-400/30">
+              <Eye className="h-7 w-7" />
+            </div>
+            <h2 className="text-lg font-bold text-white">{stageState.title}</h2>
+            <p className="text-sm leading-relaxed text-slate-300">
+              {stageState.instruction ||
+                "Complete this interactive screen check directly on your main display. Distance alerts stay synced here."}
+            </p>
           </div>
         )}
 

@@ -11,6 +11,8 @@ interface UseStageGuardrailOptions {
   minAllowedCm: number;
   maxAllowedCm: number;
   checkSquint?: boolean;
+  tooCloseCue?: (deltaCm: number, targetDistanceCm: number) => string;
+  tooFarCue?: (deltaCm: number, targetDistanceCm: number) => string;
 }
 
 export interface StageGuardrailResult {
@@ -20,8 +22,42 @@ export interface StageGuardrailResult {
 }
 
 /**
+ * Pure deterministic helper computing concise distance/squint guardrail cues
+ * shared by GuardrailOverlay and `/remote` live sync banners.
+ */
+export function formatGuardrailCue(params: {
+  pauseReason: PauseReason;
+  liveDistanceCm: number | null;
+  targetDistanceCm: number;
+  tooCloseCue?: (deltaCm: number, targetDistanceCm: number) => string;
+  tooFarCue?: (deltaCm: number, targetDistanceCm: number) => string;
+}): string | undefined {
+  const { pauseReason, liveDistanceCm, targetDistanceCm, tooCloseCue, tooFarCue } =
+    params;
+  if (pauseReason === "too-close" && liveDistanceCm !== null) {
+    const deltaCm = Math.max(1, Math.round(targetDistanceCm - liveDistanceCm));
+    return tooCloseCue
+      ? tooCloseCue(deltaCm, targetDistanceCm)
+      : `Step back ${deltaCm} cm`;
+  }
+  if (pauseReason === "too-far" && liveDistanceCm !== null) {
+    const deltaCm = Math.max(1, Math.round(liveDistanceCm - targetDistanceCm));
+    return tooFarCue
+      ? tooFarCue(deltaCm, targetDistanceCm)
+      : `Move closer ${deltaCm} cm`;
+  }
+  if (pauseReason === "squinting") {
+    return "Relax your eyes — avoid squinting";
+  }
+  if (pauseReason === "no-face") {
+    return "Center your face in the webcam";
+  }
+  return undefined;
+}
+
+/**
  * Shared live webcam distance & anti-squint guardrail controller for secondary
- * screening stages (Duochrome, Contrast, Astigmatism, Near Vision).
+ * screening stages (Duochrome, Contrast, Astigmatism, Near Vision, Color Vision, Amsler Grid).
  * Uses gentle 900 ms no-face grace and 450 ms auto-resume hysteresis so cues never flicker.
  */
 export function useStageGuardrail({
@@ -31,6 +67,8 @@ export function useStageGuardrail({
   minAllowedCm,
   maxAllowedCm,
   checkSquint = true,
+  tooCloseCue,
+  tooFarCue,
 }: UseStageGuardrailOptions): StageGuardrailResult {
   const [pauseReason, setPauseReason] = useState<PauseReason>(null);
   const noFaceSinceRef = useRef<number | null>(null);
@@ -100,16 +138,13 @@ export function useStageGuardrail({
   }, []);
 
   const liveDistanceCm = telemetry?.distanceCm ?? null;
-  let remoteCue: string | undefined;
-  if (pauseReason === "too-close" && liveDistanceCm !== null) {
-    remoteCue = `Step back ${Math.max(1, Math.round(targetDistanceCm - liveDistanceCm))} cm`;
-  } else if (pauseReason === "too-far" && liveDistanceCm !== null) {
-    remoteCue = `Move closer ${Math.max(1, Math.round(liveDistanceCm - targetDistanceCm))} cm`;
-  } else if (pauseReason === "squinting") {
-    remoteCue = "Relax your eyes — avoid squinting";
-  } else if (pauseReason === "no-face") {
-    remoteCue = "Center your face in the webcam";
-  }
+  const remoteCue = formatGuardrailCue({
+    pauseReason,
+    liveDistanceCm,
+    targetDistanceCm,
+    tooCloseCue,
+    tooFarCue,
+  });
 
   return {
     pauseReason: enabled && telemetry?.status === "ready" ? pauseReason : null,

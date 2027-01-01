@@ -13,6 +13,8 @@ export type RemoteStage =
   | "duochrome"
   | "near"
   | "astigmatism"
+  | "amsler"
+  | "color"
   | "complete";
 
 export interface RemoteStageState {
@@ -53,6 +55,8 @@ const STAGE_VALUES = new Set<string>([
   "duochrome",
   "near",
   "astigmatism",
+  "amsler",
+  "color",
   "complete",
 ]);
 
