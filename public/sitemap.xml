@@ -5,6 +5,14 @@
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://opti-ai-vision.netlify.app/lens-lab</loc>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://opti-ai-vision.netlify.app/myopia-risk</loc>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://opti-ai-vision.netlify.app/tryon</loc>
     <priority>0.9</priority>
   </url>
@@ -31,5 +39,9 @@
   <url>
     <loc>https://opti-ai-vision.netlify.app/calibration</loc>
     <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://opti-ai-vision.netlify.app/about</loc>
+    <priority>0.8</priority>
   </url>
 </urlset>

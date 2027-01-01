@@ -15,6 +15,8 @@ import {
   Gamepad2,
   Glasses,
   HeartPulse,
+  Info,
+  Layers,
   Lock,
   Mic,
   Rocket,
@@ -23,6 +25,7 @@ import {
   Sparkles,
   Stethoscope,
   SunMedium,
+  TrendingDown,
   Users,
   X,
 } from "lucide-react";
@@ -748,6 +751,22 @@ export default function HomePage() {
               <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-200/80 pt-5 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
+                    href="/lens-lab"
+                    prefetch={false}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50"
+                  >
+                    <Layers className="h-3.5 w-3.5 text-cyan-700" />
+                    Lens Lab
+                  </Link>
+                  <Link
+                    href="/myopia-risk"
+                    prefetch={false}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50"
+                  >
+                    <TrendingDown className="h-3.5 w-3.5 text-emerald-700" />
+                    Myopia Risk
+                  </Link>
+                  <Link
                     href="/tryon"
                     prefetch={false}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50"
@@ -786,6 +805,14 @@ export default function HomePage() {
                   >
                     <Stethoscope className="h-3.5 w-3.5 text-slate-700" />
                     Doctor Portal
+                  </Link>
+                  <Link
+                    href="/about"
+                    prefetch={false}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50/50"
+                  >
+                    <Info className="h-3.5 w-3.5 text-indigo-700" />
+                    Science &amp; Partners
                   </Link>
                   <Link
                     href="/calibration"
