@@ -65,19 +65,25 @@ export function AstigmatismDial({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voiceGuide.enabled]);
 
-  const toggleMeridian = useCallback((deg: number) => {
-    setSelected((prev) =>
-      prev.includes(deg) ? prev.filter((m) => m !== deg) : [...prev, deg]
-    );
-  }, []);
+  const toggleMeridian = useCallback(
+    (deg: number) => {
+      if (guardrail.pauseReason !== null) return;
+      setSelected((prev) =>
+        prev.includes(deg) ? prev.filter((m) => m !== deg) : [...prev, deg]
+      );
+    },
+    [guardrail.pauseReason]
+  );
 
   const handleAllEqual = useCallback(() => {
+    if (guardrail.pauseReason !== null) return;
     onComplete(evaluateAstigmatismResponse(true, []));
-  }, [onComplete]);
+  }, [onComplete, guardrail.pauseReason]);
 
   const handleSubmitSelected = useCallback(() => {
+    if (guardrail.pauseReason !== null) return;
     onComplete(evaluateAstigmatismResponse(false, selected));
-  }, [onComplete, selected]);
+  }, [onComplete, selected, guardrail.pauseReason]);
 
   const remoteStageState: RemoteStageState = useMemo(
     () => ({

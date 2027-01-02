@@ -102,7 +102,6 @@ export interface VisionTelemetryState {
   videoHeight: number;
 }
 
-export const TARGET_DISTANCE_OPTIONS_CM = [80, 100, 150, 200, 300] as const;
 export const DEFAULT_TARGET_DISTANCE_CM = 160;
 export const DISTANCE_TOLERANCE_RATIO = 0.12;
 export const REFERENCE_LOCK_DISTANCE_CM = 50;

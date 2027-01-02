@@ -237,6 +237,8 @@ export function NearVisionTest({
             instruction: t.test.remoteAcuityInst,
             progress: `${t.near.shapePrefix} ${trialIndex + 1} / ${NEAR_TRIALS}`,
             lang,
+            guardrailPaused: Boolean(guardrail.pauseReason),
+            guardrailCue: guardrail.remoteCue,
           }
         : {
             stage: "intermission",
@@ -245,7 +247,7 @@ export function NearVisionTest({
             ctaLabel: t.near.remoteStartCta,
             lang,
           },
-    [started, trialIndex, lang, t]
+    [started, trialIndex, lang, t, guardrail.pauseReason, guardrail.remoteCue]
   );
 
   useRemoteController({

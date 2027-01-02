@@ -158,6 +158,8 @@ export function ContrastTest({
     stage: "contrast",
     lang,
     trialKey: trialCount,
+    isGuideSpeakingRef: voiceGuide.isSpeakingRef,
+    guideEndedAtRef: voiceGuide.lastSpeechEndedAtRef,
     onCommand: (cmd) => {
       if (cmd.kind === "skip") {
         flashActionButton("skip");
@@ -189,6 +191,8 @@ export function ContrastTest({
             instruction: t.test.remoteAcuityInst,
             progress: `Step ${trialCount + 1} / ~10`,
             lang,
+            guardrailPaused: Boolean(guardrail.pauseReason),
+            guardrailCue: guardrail.remoteCue,
           }
         : {
             stage: "intermission",
@@ -197,7 +201,7 @@ export function ContrastTest({
             ctaLabel: t.contrast.remoteStartCta,
             lang,
           },
-    [started, trialCount, lang, t]
+    [started, trialCount, lang, t, guardrail.pauseReason, guardrail.remoteCue]
   );
 
   const { phoneConnected: remotePhoneConnected } = useRemoteController({
