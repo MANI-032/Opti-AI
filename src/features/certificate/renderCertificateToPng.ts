@@ -532,7 +532,7 @@ export function renderCertificateToCanvas(
   ctx.textAlign = "center";
   ctx.font = `700 ${isStory ? 26 : 22}px ${monoStack}`;
   ctx.fillStyle = "#38BDF8";
-  ctx.fillText("opti-ai-vision.netlify.app", width / 2, footerY);
+  ctx.fillText("optiai-vision.pages.dev", width / 2, footerY);
 
   ctx.font = `500 ${isStory ? 19 : 16}px ${fontStack}`;
   ctx.fillStyle = "rgba(148, 163, 184, 0.78)";

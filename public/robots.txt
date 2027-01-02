@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://opti-ai-vision.netlify.app/sitemap.xml
+Sitemap: https://optiai-vision.pages.dev/sitemap.xml

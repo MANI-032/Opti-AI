@@ -644,7 +644,7 @@ export function ScreeningReport({
           const origin =
             typeof window !== "undefined" && !window.location.hostname.includes("localhost")
               ? window.location.origin
-              : "https://opti-ai-vision.netlify.app";
+              : "https://optiai-vision.pages.dev";
           const summaryUrl = buildSummaryShareUrl(sharePayload, origin);
           const waText = encodeURIComponent(
             `OptiAI Vision Screening Summary (${sharePayload.d})\nOD (Right): ${estRight.formattedSph} (${odSnellen.metric})\nOS (Left): ${estLeft.formattedSph} (${osSnellen.metric})\nReliability: ${reliability.overallScore}%\nInteractive 3D Summary: ${summaryUrl}\n(Screening estimate only — not a prescription.)`

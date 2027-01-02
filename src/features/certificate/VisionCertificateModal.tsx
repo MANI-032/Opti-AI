@@ -50,7 +50,7 @@ export function VisionCertificateModal({
     const origin =
       typeof window !== "undefined" && !window.location.hostname.includes("localhost")
         ? window.location.origin
-        : "https://opti-ai-vision.netlify.app";
+        : "https://optiai-vision.pages.dev";
     const url = buildChallengeUrl({
       origin,
       rankBadgeText: renderData.tier.badgeText,

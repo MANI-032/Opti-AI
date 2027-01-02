@@ -130,7 +130,7 @@ describe("3-month eye check calendar reminder", () => {
     expect(ics).toContain("BEGIN:VALARM");
     expect(ics).toContain("TRIGGER:-P1D");
     expect(ics).toContain("END:VALARM");
-    expect(ics).toContain("https://opti-ai-vision.netlify.app");
+    expect(ics).toContain("https://optiai-vision.pages.dev");
     expect(ics).toContain("END:VCALENDAR");
   });
 
@@ -147,7 +147,7 @@ describe("3-month eye check calendar reminder", () => {
       "OptiAI — 3-Month Eyesight Follow-Up Check"
     );
     expect(parsed.searchParams.get("details")).toContain(
-      "https://opti-ai-vision.netlify.app"
+      "https://optiai-vision.pages.dev"
     );
   });
 });

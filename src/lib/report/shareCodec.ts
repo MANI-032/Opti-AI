@@ -228,7 +228,7 @@ export function decodeSummaryPayload(encoded: string | null | undefined): Sharea
 
 export function buildSummaryShareUrl(
   payload: ShareableSummaryPayload,
-  origin = "https://opti-ai-vision.netlify.app"
+  origin = "https://optiai-vision.pages.dev"
 ): string {
   const base = origin.replace(/\/+$/, "");
   return `${base}/summary?d=${encodeSummaryPayload(payload)}`;

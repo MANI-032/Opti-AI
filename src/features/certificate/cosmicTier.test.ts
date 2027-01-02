@@ -29,6 +29,6 @@ describe("cosmic vision certificate tier engine", () => {
     });
     expect(text).toContain("Mani's OptiAI Cosmic Vision Card");
     expect(text).toContain("EAGLE NEBULA");
-    expect(text).toContain("https://opti-ai-vision.netlify.app");
+    expect(text).toContain("https://optiai-vision.pages.dev");
   });
 });

@@ -8,7 +8,7 @@ import type { StoredSession } from "@/features/report/types";
 import { logMarToSnellen } from "@/lib/optics";
 
 export const REMINDER_DAYS_AHEAD = 90;
-const APP_URL = "https://opti-ai-vision.netlify.app";
+const APP_URL = "https://optiai-vision.pages.dev";
 
 function pad2(n: number): string {
   return String(n).padStart(2, "0");

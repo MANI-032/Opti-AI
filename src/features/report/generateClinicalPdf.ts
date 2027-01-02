@@ -243,8 +243,8 @@ export function buildClinicalPdfDocument(
   doc.text(
     asciiSafe(
       clinicTitle
-        ? "Powered by OptiAI  |  Non-Diagnostic Screening Report  |  opti-ai-vision.netlify.app"
-        : "Doctor-Ready AI Screening Report (Non-Diagnostic)  |  opti-ai-vision.netlify.app"
+        ? "Powered by OptiAI  |  Non-Diagnostic Screening Report  |  optiai-vision.pages.dev"
+        : "Doctor-Ready AI Screening Report (Non-Diagnostic)  |  optiai-vision.pages.dev"
     ),
     margin,
     20.5
@@ -622,7 +622,7 @@ export async function downloadClinicalPdf(
       const origin =
         typeof window !== "undefined" && !window.location.hostname.includes("localhost")
           ? window.location.origin
-          : "https://opti-ai-vision.netlify.app";
+          : "https://optiai-vision.pages.dev";
       const shareUrl = buildSummaryShareUrl(payload, origin);
       qrDataUrl = await QRCode.toDataURL(shareUrl, {
         width: 180,

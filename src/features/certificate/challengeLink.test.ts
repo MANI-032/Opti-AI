@@ -8,7 +8,7 @@ import {
 describe("Viral Challenge Link Generator & Sanitizer", () => {
   it("builds and parses valid challenge links cleanly", () => {
     const url = buildChallengeUrl({
-      origin: "https://opti-ai-vision.netlify.app",
+      origin: "https://optiai-vision.pages.dev",
       rankBadgeText: "EAGLE NEBULA",
       by: "Mani",
       acuity: "6/6 · 20/20",

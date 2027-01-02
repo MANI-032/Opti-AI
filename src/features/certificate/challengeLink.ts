@@ -36,7 +36,7 @@ export function buildChallengeUrl(params: {
   by?: string;
   acuity?: string;
 }): string {
-  const base = (params.origin || "https://opti-ai-vision.netlify.app").replace(/\/+$/, "");
+  const base = (params.origin || "https://optiai-vision.pages.dev").replace(/\/+$/, "");
   const slug = sanitizeChallengeText(params.rankBadgeText, 30)
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, "-")
