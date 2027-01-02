@@ -5,8 +5,8 @@
  * - Strictly network-only for /api/* and supabase.co (Auth, Postgres, Realtime)
  */
 
-const SHELL_CACHE = "optiai-shell-v15";
-const MEDIAPIPE_CACHE = "optiai-mediapipe-v15";
+const SHELL_CACHE = "optiai-shell-v16";
+const MEDIAPIPE_CACHE = "optiai-mediapipe-v16";
 const ALLOWED_CACHES = new Set([SHELL_CACHE, MEDIAPIPE_CACHE]);
 
 const SHELL_PRECACHE_URLS = [
@@ -57,10 +57,22 @@ function isBypassRequest(url) {
 async function cacheFirst(request, cacheName) {
   const cache = await caches.open(cacheName);
   const cached = await cache.match(request);
-  if (cached) return cached;
+  if (cached && cached.status === 200 && cached.type === "basic") {
+    return cached;
+  }
 
   const response = await fetch(request);
-  if (response && response.ok && response.type === "basic") {
+  const contentType = (response.headers.get("content-type") || "").toLowerCase();
+  const isHtmlForBinary =
+    (request.url.endsWith(".wasm") || request.url.endsWith(".task")) &&
+    contentType.includes("text/html");
+
+  if (
+    response &&
+    response.status === 200 &&
+    response.type === "basic" &&
+    !isHtmlForBinary
+  ) {
     cache.put(request, response.clone()).catch(() => {});
   }
   return response;

@@ -359,7 +359,7 @@ export function TelemetryCalibrator({
                           className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/25"
                         >
                           <RefreshCw className="h-3.5 w-3.5" />
-                          Try Again
+                          Retry AI Guide
                         </button>
                         <button
                           type="button"

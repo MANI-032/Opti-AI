@@ -31,6 +31,34 @@ const COVER_DEBOUNCE_FRAMES = 3; // prevents single-frame occlusion flicker
 const BLENDSHAPE_SQUINT_THRESHOLD = 0.44;
 const EAR_SQUINT_THRESHOLD = 0.172;
 const IRIS_HISTORY_LIMIT = 15;
+const MEDIAPIPE_INIT_TIMEOUT_MS = 6000;
+
+function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  label: string,
+  onLateResolve?: (value: T) => void
+): Promise<T> {
+  let timedOut = false;
+  let timerId: ReturnType<typeof setTimeout> | null = null;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timerId = setTimeout(() => {
+      timedOut = true;
+      reject(new Error(`${label} timed out after ${Math.round(timeoutMs / 1000)}s`));
+    }, timeoutMs);
+  });
+
+  const guarded = promise.then((value) => {
+    if (timedOut && onLateResolve) {
+      onLateResolve(value);
+    }
+    return value;
+  });
+
+  return Promise.race([guarded, timeoutPromise]).finally(() => {
+    if (timerId !== null) clearTimeout(timerId);
+  });
+}
 
 export interface UseVisionTelemetryOptions {
   enabled: boolean;
@@ -237,49 +265,72 @@ export function useVisionTelemetry({
       }));
 
       try {
-        const vision = await import("@mediapipe/tasks-vision");
-        const fileset = await vision.FilesetResolver.forVisionTasks(
-          MEDIAPIPE_WASM_BASE_URL
+        const vision = await withTimeout(
+          import("@mediapipe/tasks-vision"),
+          MEDIAPIPE_INIT_TIMEOUT_MS,
+          "Vision module load"
         );
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+
+        const createWithDelegate = async (delegate: "GPU" | "CPU") => {
+          const fileset = await withTimeout(
+            vision.FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_BASE_URL),
+            MEDIAPIPE_INIT_TIMEOUT_MS,
+            `MediaPipe WASM (${delegate})`
+          );
+          if (cancelled) {
+            throw new Error("cancelled");
+          }
+          return withTimeout(
+            vision.FaceLandmarker.createFromOptions(fileset, {
+              baseOptions: {
+                modelAssetPath: FACE_LANDMARKER_MODEL_URL,
+                delegate,
+              },
+              runningMode: "VIDEO",
+              numFaces: 1,
+              outputFaceBlendshapes: true,
+              outputFacialTransformationMatrixes: false,
+              minFaceDetectionConfidence: 0.5,
+              minFacePresenceConfidence: 0.5,
+              minTrackingConfidence: 0.5,
+            }),
+            MEDIAPIPE_INIT_TIMEOUT_MS,
+            `FaceLandmarker ${delegate}`,
+            (lateInstance) => {
+              try {
+                lateInstance.close();
+              } catch {
+                // Ignore late cleanup error
+              }
+            }
+          );
+        };
 
         try {
-          landmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
-            baseOptions: {
-              modelAssetPath: FACE_LANDMARKER_MODEL_URL,
-              delegate: "GPU",
-            },
-            runningMode: "VIDEO",
-            numFaces: 1,
-            outputFaceBlendshapes: true,
-            outputFacialTransformationMatrixes: false,
-            minFaceDetectionConfidence: 0.5,
-            minFacePresenceConfidence: 0.5,
-            minTrackingConfidence: 0.5,
-          });
-        } catch {
-          // Graceful CPU WASM fallback if WebGL delegate is unavailable
-          landmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
-            baseOptions: {
-              modelAssetPath: FACE_LANDMARKER_MODEL_URL,
-              delegate: "CPU",
-            },
-            runningMode: "VIDEO",
-            numFaces: 1,
-            outputFaceBlendshapes: true,
-            outputFacialTransformationMatrixes: false,
-            minFaceDetectionConfidence: 0.5,
-            minFacePresenceConfidence: 0.5,
-            minTrackingConfidence: 0.5,
-          });
+          landmarker = await createWithDelegate("GPU");
+        } catch (gpuErr) {
+          if (cancelled || (gpuErr instanceof Error && gpuErr.message === "cancelled")) {
+            stream.getTracks().forEach((t) => t.stop());
+            return;
+          }
+          // Automatic single retry on CPU WASM (Brave Shields / strict WebGL fallback)
+          landmarker = await createWithDelegate("CPU");
         }
       } catch (err) {
+        stream.getTracks().forEach((t) => t.stop());
         if (cancelled) return;
-        const message =
-          err instanceof Error ? err.message : "Failed to initialize MediaPipe FaceLandmarker.";
+        const reason = err instanceof Error ? err.message : "";
+        const isTimeoutOrWebgl = /timed out|webgl|context|gpu|wasm/i.test(reason);
         setTelemetry((prev) => ({
           ...prev,
           status: "error",
-          errorMessage: `Vision model could not load (${message}). Use manual tape-measure fallback or check network access for first-time WASM download.`,
+          errorMessage: isTimeoutOrWebgl
+            ? "On-device AI blocked by browser Shields/WebGL — lower Brave Shields, try Chrome, or switch to Manual Distance."
+            : `On-device AI failed to start (${reason || "unknown error"}). Lower Brave Shields, try Chrome, or switch to Manual Distance.`,
         }));
         return;
       }
