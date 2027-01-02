@@ -83,6 +83,12 @@ export interface VisionTelemetryState {
   rawDistanceCm: number | null;
   /** Measured horizontal iris diameter in video pixels (left/right averaged when visible). */
   irisDiameterPx: number | null;
+  /** Measured binocular inter-eye span in video pixels (~63 mm mean IPD). */
+  ipdSpanPx?: number | null;
+  /** Active distance estimator source ('iris' | 'ipd' | 'hybrid' | 'none'). */
+  distanceSource?: "iris" | "ipd" | "hybrid" | "none";
+  /** True when face center lies inside the relaxed framing zone (x: 0.12-0.88, y: 0.10-0.90). */
+  faceCentered?: boolean;
   /** Estimated focal length currently applied (in video pixels). */
   focalLengthPx: number | null;
   /** 0-100 ambient lighting score from BT.709 video luma histogram. */

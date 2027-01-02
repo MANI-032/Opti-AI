@@ -8,6 +8,22 @@ import type { CoveredEye, LightStatus } from "./types";
 /** Biological mean adult horizontal human iris (limbus) diameter in mm. */
 export const HUMAN_IRIS_DIAMETER_MM = 11.7;
 
+/** Biological mean adult binocular inter-pupillary distance (IPD) in mm. */
+export const MEAN_HUMAN_IPD_MM = 63.0;
+
+/**
+ * Relaxed normalized webcam face-center acceptance zone so standing back at
+ * 160 cm+ (where laptop webcams frame heads near the upper half) never nags.
+ */
+export const FACE_CENTER_BOUNDS = {
+  minX: 0.12,
+  maxX: 0.88,
+  minY: 0.1,
+  maxY: 0.9,
+} as const;
+
+export type DistanceMeasurementSource = "iris" | "ipd" | "hybrid" | "none";
+
 /** Default webcam horizontal focal-length factor (~62° horizontal FOV). */
 export const DEFAULT_FOCAL_FACTOR_OF_WIDTH = 0.84;
 
@@ -131,6 +147,160 @@ export function irisPxToDistanceCm(
   }
   const distanceMm = (focalLengthPx * HUMAN_IRIS_DIAMETER_MM) / irisDiameterPx;
   return distanceMm / 10;
+}
+
+/**
+ * Measures horizontal inter-ocular / eye-center span in video pixels (~63 mm adult IPD).
+ * Prefers iris center landmarks (468 / 473) and falls back to eye-corner midpoints.
+ */
+export function measureInterEyeSpanPx(
+  landmarks: readonly Point2D[],
+  videoWidth: number,
+  videoHeight: number
+): number | null {
+  const lIris = landmarks[LANDMARK_INDICES.leftIrisCenter];
+  const rIris = landmarks[LANDMARK_INDICES.rightIrisCenter];
+  if (lIris && rIris) {
+    const span = distPx(lIris, rIris, videoWidth, videoHeight);
+    if (span > 8) return span;
+  }
+
+  const lOut = landmarks[LANDMARK_INDICES.leftEyeOuter];
+  const lIn = landmarks[LANDMARK_INDICES.leftEyeInner];
+  const rIn = landmarks[LANDMARK_INDICES.rightEyeInner];
+  const rOut = landmarks[LANDMARK_INDICES.rightEyeOuter];
+  if (!lOut || !lIn || !rIn || !rOut) return null;
+
+  const leftCenter: Point2D = {
+    x: (lOut.x + lIn.x) / 2,
+    y: (lOut.y + lIn.y) / 2,
+  };
+  const rightCenter: Point2D = {
+    x: (rIn.x + rOut.x) / 2,
+    y: (rIn.y + rOut.y) / 2,
+  };
+  const span = distPx(leftCenter, rightCenter, videoWidth, videoHeight);
+  return span > 8 ? span : null;
+}
+
+/**
+ * Computes viewing distance in centimeters from binocular inter-eye span (~63 mm mean IPD).
+ * Far more stable than 4-6 px iris diameter at 150-250 cm.
+ */
+export function ipdPxToDistanceCm(
+  ipdPx: number,
+  focalLengthPx: number
+): number {
+  if (ipdPx <= 2 || focalLengthPx <= 1) {
+    return 0;
+  }
+  const distanceMm = (focalLengthPx * MEAN_HUMAN_IPD_MM) / ipdPx;
+  return distanceMm / 10;
+}
+
+function clamp01(value: number): number {
+  return Math.max(0, Math.min(1, value));
+}
+
+/**
+ * Hybrid near/far viewing-distance estimator (35 cm - 250 cm+):
+ * - Close range (iris >= 10 px and <= 110 cm): uses high-precision iris diameter (11.7 mm).
+ * - Far range (iris < 7 px or IPD distance >= 130 cm): uses rock-solid binocular IPD (63 mm).
+ * - Transition band (7-10 px iris or 110-130 cm): blends smoothly with zero step jump.
+ */
+export function computeHybridDistanceCm(params: {
+  irisPx: number | null;
+  ipdPx: number | null;
+  focalLengthPx: number;
+}): { distanceCm: number | null; source: DistanceMeasurementSource } {
+  const { irisPx, ipdPx, focalLengthPx } = params;
+  const irisDistCm =
+    irisPx !== null && irisPx > 3
+      ? irisPxToDistanceCm(irisPx, focalLengthPx)
+      : null;
+  const ipdDistCm =
+    ipdPx !== null && ipdPx > 8
+      ? ipdPxToDistanceCm(ipdPx, focalLengthPx)
+      : null;
+
+  if (irisDistCm === null && ipdDistCm === null) {
+    return { distanceCm: null, source: "none" };
+  }
+  if (ipdDistCm === null) {
+    return { distanceCm: irisDistCm, source: "iris" };
+  }
+  if (irisDistCm === null) {
+    return { distanceCm: ipdDistCm, source: "ipd" };
+  }
+
+  // Far-range lock: noisy small iris (< 7 px) or far distance (>= 130 cm) -> pure IPD
+  if ((irisPx ?? 0) < 7 || ipdDistCm >= 130) {
+    return { distanceCm: ipdDistCm, source: "ipd" };
+  }
+  // Close-range lock: crisp iris (>= 10 px) and within 110 cm -> pure iris
+  if ((irisPx ?? 0) >= 10 && irisDistCm <= 110 && ipdDistCm <= 110) {
+    return { distanceCm: irisDistCm, source: "iris" };
+  }
+
+  // Smooth linear blend across 7..10 px iris / 110..130 cm distance
+  const wIrisPx = clamp01(((irisPx ?? 0) - 7) / 3);
+  const wDist = clamp01((130 - ipdDistCm) / 20);
+  const irisWeight = Math.min(wIrisPx, wDist);
+  const blended = irisWeight * irisDistCm + (1 - irisWeight) * ipdDistCm;
+
+  if (irisWeight <= 0) return { distanceCm: ipdDistCm, source: "ipd" };
+  if (irisWeight >= 1) return { distanceCm: irisDistCm, source: "iris" };
+  return { distanceCm: blended, source: "hybrid" };
+}
+
+/**
+ * Returns true if a normalized landmark coordinate sits inside the relaxed
+ * far-range framing box (x in [0.12, 0.88], y in [0.10, 0.90]).
+ */
+export function isPointInRelaxedFaceZone(pt: Point2D): boolean {
+  return (
+    Number.isFinite(pt.x) &&
+    Number.isFinite(pt.y) &&
+    pt.x >= FACE_CENTER_BOUNDS.minX &&
+    pt.x <= FACE_CENTER_BOUNDS.maxX &&
+    pt.y >= FACE_CENTER_BOUNDS.minY &&
+    pt.y <= FACE_CENTER_BOUNDS.maxY
+  );
+}
+
+/**
+ * Checks whether the subject's eyes/face midpoint sits within the relaxed
+ * framing box so laptop webcams viewing a standing user at 160 cm+ accept
+ * upper-half placement immediately without nagging "Center your face".
+ */
+export function isFaceWithinRelaxedBounds(
+  landmarks: readonly Point2D[]
+): boolean {
+  const lIris = landmarks[LANDMARK_INDICES.leftIrisCenter];
+  const rIris = landmarks[LANDMARK_INDICES.rightIrisCenter];
+  if (lIris && rIris) {
+    return isPointInRelaxedFaceZone({
+      x: (lIris.x + rIris.x) / 2,
+      y: (lIris.y + rIris.y) / 2,
+    });
+  }
+
+  const lOut = landmarks[LANDMARK_INDICES.leftEyeOuter];
+  const lIn = landmarks[LANDMARK_INDICES.leftEyeInner];
+  const rIn = landmarks[LANDMARK_INDICES.rightEyeInner];
+  const rOut = landmarks[LANDMARK_INDICES.rightEyeOuter];
+  if (lOut && lIn && rIn && rOut) {
+    return isPointInRelaxedFaceZone({
+      x: (lOut.x + lIn.x + rIn.x + rOut.x) / 4,
+      y: (lOut.y + lIn.y + rIn.y + rOut.y) / 4,
+    });
+  }
+
+  const noseTip = landmarks[1];
+  if (noseTip) {
+    return isPointInRelaxedFaceZone(noseTip);
+  }
+  return true;
 }
 
 /**

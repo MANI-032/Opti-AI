@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -129,7 +129,24 @@ export function TelemetryCalibrator({
   const voiceGuide = useVoiceGuide(lang);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showDistanceOverride, setShowDistanceOverride] = useState(false);
+  const [faceWaitExpired, setFaceWaitExpired] = useState(false);
   const effectiveLockedCm = lockedDistanceCm ?? targetDistanceCm;
+
+  // Never trap users at 160 cm in a dim room: unlock Start after 3 s if face hasn't locked
+  useEffect(() => {
+    const waitingForFace =
+      telemetryMode === "webcam" &&
+      telemetry.status === "ready" &&
+      !telemetry.faceDetected;
+    if (!waitingForFace) {
+      queueMicrotask(() => setFaceWaitExpired(false));
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setFaceWaitExpired(true);
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [telemetryMode, telemetry.status, telemetry.faceDetected]);
   const [lockMessage, setLockMessage] = useState<{
     kind: "ok" | "error";
     text: string;
@@ -149,7 +166,7 @@ export function TelemetryCalibrator({
   let ringTone: "neutral" | "amber" | "emerald" = "neutral";
   let ringCue = t.calibration.cuePosition;
   if (telemetry.status === "ready") {
-    if (!telemetry.faceDetected || telemetry.distanceCm === null) {
+    if (!telemetry.faceDetected || telemetry.faceCentered === false || telemetry.distanceCm === null) {
       ringTone = "amber";
       ringCue = t.calibration.cueCenter;
     } else if (telemetry.isSquinting) {
@@ -207,7 +224,7 @@ export function TelemetryCalibrator({
   const canStart =
     telemetryMode === "manual-fallback"
       ? manualDistanceCm >= 40 && manualDistanceCm <= 300
-      : telemetry.status === "ready" && telemetry.faceDetected;
+      : telemetry.status === "ready" && (telemetry.faceDetected || faceWaitExpired);
 
   const activeDistanceCm =
     telemetryMode === "manual-fallback" ? manualDistanceCm : targetDistanceCm;
@@ -752,8 +769,9 @@ export function TelemetryCalibrator({
               </button>
               {showAdvanced && (
                 <div className="space-y-2.5 border-t border-slate-200 px-3.5 py-3 text-[11px]">
-                  <div className="flex justify-between font-mono text-slate-500">
+                  <div className="flex flex-wrap justify-between gap-2 font-mono text-slate-500">
                     <span>Iris: {telemetry.irisDiameterPx?.toFixed(1) ?? "--"} px</span>
+                    <span>IPD: {telemetry.ipdSpanPx?.toFixed(1) ?? "--"} px ({telemetry.distanceSource ?? "none"})</span>
                     <span>Light: {telemetry.ambientLightScore}/100</span>
                     <span>FPS: {telemetry.fps || "--"}</span>
                   </div>
@@ -796,15 +814,30 @@ export function TelemetryCalibrator({
           {t.calibration.back}
         </button>
 
-        <button
-          type="button"
-          disabled={!canStart}
-          onClick={onStartTest}
-          className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          <span>{t.calibration.startVisionCheck}</span>
-          <ArrowRight className="h-4 w-4" />
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {telemetryMode === "webcam" &&
+            telemetry.status === "ready" &&
+            !telemetry.faceDetected &&
+            faceWaitExpired && (
+              <button
+                type="button"
+                onClick={onStartTest}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+              >
+                <span>I&apos;m at {targetDistanceCm} cm — Start Test</span>
+              </button>
+            )}
+
+          <button
+            type="button"
+            disabled={!canStart}
+            onClick={onStartTest}
+            className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <span>{t.calibration.startVisionCheck}</span>
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
       </div>
     </div>
   );

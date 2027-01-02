@@ -6,9 +6,11 @@ import {
   analyzeAmbientLight,
   calibrateFocalLengthPx,
   computeEyeAspectRatio,
+  computeHybridDistanceCm,
   detectCoveredEye,
   getBlendshapeScore,
-  irisPxToDistanceCm,
+  isFaceWithinRelaxedBounds,
+  measureInterEyeSpanPx,
   measureIrisDiametersPx,
   resolveFocalLengthPx,
   smoothDistanceEma,
@@ -74,6 +76,9 @@ const INITIAL_TELEMETRY: VisionTelemetryState = {
   distanceCm: null,
   rawDistanceCm: null,
   irisDiameterPx: null,
+  ipdSpanPx: null,
+  distanceSource: "none",
+  faceCentered: true,
   focalLengthPx: null,
   ambientLightScore: 0,
   ambientLightStatus: "dim",
@@ -213,8 +218,8 @@ export function useVisionTelemetry({
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: "user",
-            width: { ideal: 640 },
-            height: { ideal: 480 },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
           },
           audio: false,
         });
@@ -294,9 +299,9 @@ export function useVisionTelemetry({
               numFaces: 1,
               outputFaceBlendshapes: true,
               outputFacialTransformationMatrixes: false,
-              minFaceDetectionConfidence: 0.5,
-              minFacePresenceConfidence: 0.5,
-              minTrackingConfidence: 0.5,
+              minFaceDetectionConfidence: 0.35,
+              minFacePresenceConfidence: 0.35,
+              minTrackingConfidence: 0.35,
             }),
             MEDIAPIPE_INIT_TIMEOUT_MS,
             `FaceLandmarker ${delegate}`,
@@ -451,6 +456,8 @@ export function useVisionTelemetry({
             const coveredEye = latchedCoveredEye;
 
             const { leftPx, rightPx } = measureIrisDiametersPx(landmarks, vw, vh);
+            const ipdSpanPx = measureInterEyeSpanPx(landmarks, vw, vh);
+            const faceCentered = isFaceWithinRelaxedBounds(landmarks);
 
             // Prefer uncovered eye(s) so palm-covering one eye never drops distance tracking
             let irisPx: number | null = null;
@@ -470,6 +477,7 @@ export function useVisionTelemetry({
             }
 
             let rawDistanceCm: number | null = null;
+            let distanceSource: VisionTelemetryState["distanceSource"] = "none";
             const focalCfg = calibratedFocalRef.current;
             const focalLengthPx = resolveFocalLengthPx(
               vw,
@@ -482,7 +490,17 @@ export function useVisionTelemetry({
               if (recentIrisRef.current.length > IRIS_HISTORY_LIMIT) {
                 recentIrisRef.current.shift();
               }
-              rawDistanceCm = irisPxToDistanceCm(irisPx, focalLengthPx);
+            }
+
+            // Use hybrid iris (near) + binocular 63 mm IPD (far > 110 cm / iris < 10 px)
+            const hybrid = computeHybridDistanceCm({
+              irisPx,
+              ipdPx: coveredEye === "none" ? ipdSpanPx : null,
+              focalLengthPx,
+            });
+            distanceSource = hybrid.source;
+            if (hybrid.distanceCm !== null) {
+              rawDistanceCm = hybrid.distanceCm;
               emaDistanceCm = smoothDistanceEma(emaDistanceCm, rawDistanceCm, 0.22);
             }
 
@@ -526,6 +544,9 @@ export function useVisionTelemetry({
                 distanceCm: emaDistanceCm,
                 rawDistanceCm,
                 irisDiameterPx: irisPx,
+                ipdSpanPx,
+                distanceSource,
+                faceCentered,
                 focalLengthPx,
                 ambientLightScore: cachedLight.score,
                 ambientLightStatus: cachedLight.status,
